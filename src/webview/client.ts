@@ -26,9 +26,12 @@ export function createClient(port: Port, asCapture: (o: Opening) => Capture = ()
   const waiting = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
   const listeners = new Map<Events, Set<(payload: never) => void>>();
   let serial = 0;
+  /** A run to show while another screen is on: the panel takes it when it comes back. */
+  let runToShow: string | null = null;
 
   port.listen((message) => {
     if (message.type === "event") {
+      if (message.name === "showRun" && !listeners.get("showRun")?.size) runToShow = String(message.payload);
       listeners.get(message.name)?.forEach((cb) => cb(message.payload as never));
       return;
     }
@@ -69,7 +72,16 @@ export function createClient(port: Port, asCapture: (o: Opening) => Capture = ()
     onState: (cb: never) => on("state", cb),
     onChatEvent: (cb: never) => on("chat", cb),
     onShowTask: (cb: never) => on("showTask", cb),
-    onShowRun: (cb: never) => on("showRun", cb),
+    onShowRun: (cb: (id: string) => void) => {
+      const off = on("showRun", cb);
+      // React subscribes twice while developing: only a listener that stayed takes the run
+      queueMicrotask(() => {
+        if (runToShow === null || !listeners.get("showRun")?.has(cb as never)) return;
+        cb(runToShow);
+        runToShow = null;
+      });
+      return off;
+    },
     // the form of a pinned action opens the panel the way a selection does on the desktop
     onCapture: (cb: (c: Capture) => void) => {
       const take = () => void editor.takeOpening().then((o) => o && cb(asCapture(o)));

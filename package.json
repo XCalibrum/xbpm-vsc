@@ -64,6 +64,11 @@
         "icon": "$(link-external)"
       },
       {
+        "command": "xbpm.tasks",
+        "title": "%command.tasks%",
+        "category": "XBPM"
+      },
+      {
         "command": "xbpm.send",
         "title": "%command.send%",
         "category": "XBPM"

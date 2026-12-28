@@ -152,6 +152,7 @@ export function fakeHost(xbpm: FakeXbpm, secrets: Secrets, storageDir: string, a
     },
     go: (hash) => void host.screens.push(hash),
     focused: () => true,
+    turn: () => 0,
     copy: async (text) => void (host.clipboard = text),
     pickFiles: async () => [],
     notify: (title) => void host.notified.push(title),

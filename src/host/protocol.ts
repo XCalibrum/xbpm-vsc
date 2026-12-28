@@ -13,6 +13,7 @@ export const METHODS = {
   start: ["object"],
   markSeen: ["string?"],
   openRun: ["string"],
+  runKnowledge: ["string"],
   copy: ["string"],
   pasteBack: ["string"],
   openPanel: [],

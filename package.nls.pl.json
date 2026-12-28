@@ -2,6 +2,7 @@
   "extension.description": "Uruchamiaj procesy XBPM z VS Code i czytaj ich wyniki.",
   "command.open": "Otwórz",
   "command.openInEditor": "Otwórz w edytorze",
+  "command.tasks": "Otwórz zadania",
   "command.send": "Użyj zaznaczenia, metody albo klasy",
   "command.sendSelection": "Użyj zaznaczenia",
   "command.sendMethod": "Użyj metody pod kursorem",

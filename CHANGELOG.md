@@ -15,3 +15,9 @@
   ask first, and attachments stay on the computer until the start.
 - The result in an editor tab, compared with the selection, or in its place when the document has not changed. Steps
   of a run and its files.
+- Tasks (with "I'll take it"), the history, chats with agents, remotes of the Pilot add-on and the knowledge behind a
+  result. Text and files from the editor go to a chat too.
+- New tasks are announced once, however many windows are open, by the window used last. The status bar button counts
+  the tasks and shows a run in progress, also with the panel closed.
+- A run left open in the history by a closed window gets its ending from XBPM.
+- Colours for the high contrast themes and a layout for a narrow panel.

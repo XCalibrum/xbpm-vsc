@@ -134,3 +134,16 @@ html body .panel header .icon { width: 28px; height: 28px; flex: none; }
 html body .panel .actions { gap: 6px; }
 html body .panel .icon-btn { width: 32px; height: 32px; border-radius: 8px; }
 html body #f-text { font-family: var(--vscode-editor-font-family); font-size: 12px; resize: vertical; }
+
+/* a chat in a narrow panel: the name above its buttons, the buttons in rows */
+@media (max-width: 560px) {
+  html body .task-head.row { flex-wrap: wrap; }
+  html body .task-head.row > * { min-width: 0; max-width: 100%; }
+  html body .chat .row-buttons { flex-wrap: wrap; }
+  html body .chat .row-buttons button { white-space: nowrap; padding: 5px 9px; }
+}
+
+/* in high contrast the background of a button is that of the page, so marks and icons take the colour of the frame */
+html body.vscode-high-contrast[class] .panel,
+html body.vscode-high-contrast[class][data-view] { --accent: var(--vscode-focusBorder); --accent-ink: var(--vscode-editor-background); }
+@media (max-width: 300px) { html body .panel header .neuro.mini { display: none; } }

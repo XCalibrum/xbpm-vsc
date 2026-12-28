@@ -2,17 +2,21 @@ import { randomBytes, randomUUID } from "node:crypto";
 import * as vscode from "vscode";
 import type { PickableFile } from "@desktop/main/remoteBridge";
 import { systemLang, translate } from "@shared/i18n";
-import type { Lang } from "@shared/types";
+import type { AppState, Lang } from "@shared/types";
 import { chars, MAX_TEXT, type Insertion } from "../shared/editor";
 import { say } from "../shared/texts";
 import { VsCodeBridge, type VsHost } from "./bridge";
 import type { Services } from "./dispatch";
 import { EditorService, tooLong } from "./editorService";
 import { html } from "./html";
+import { LastWindow } from "./once";
+import { statusOf } from "./status";
 import { Surfaces, type Surface } from "./surfaces";
 import { VsCodeEditor } from "./vscodeEditor";
 
 const VIEW = "xbpm.panel";
+/** Longer than the time between two questions about tasks, so the window used last always has its turn first. */
+const OTHERS_WAIT_MS = 65_000;
 
 const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp" };
 
@@ -49,6 +53,9 @@ export function activate(context: vscode.ExtensionContext): void {
   let bridge: VsCodeBridge | null = null;
   const lang = (): Lang => bridge?.lang() ?? systemLang(vscode.env.language);
   let panel: vscode.WebviewPanel | null = null;
+  let view: vscode.WebviewView | null = null;
+  const lastWindow = new LastWindow(context.globalStorageUri.fsPath, randomUUID());
+  if (vscode.window.state.focused) lastWindow.used();
 
   const vs: VsHost = {
     version: String(context.extension.packageJSON.version),
@@ -64,6 +71,7 @@ export function activate(context: vscode.ExtensionContext): void {
     focused: () => vscode.window.state.focused && surfaces.visible,
     copy: (text) => vscode.env.clipboard.writeText(text),
     pickFiles,
+    turn: () => (lastWindow.isOwn() ? 0 : OTHERS_WAIT_MS),
     confirm: async (message, yes) => (await vscode.window.showWarningMessage(message, { modal: true }, yes)) === yes,
     notify: (title, onClick) => {
       const show = translate(lang(), "vsc.show");
@@ -75,6 +83,20 @@ export function activate(context: vscode.ExtensionContext): void {
     },
   };
 
+  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
+  status.text = "XBPM";
+  status.command = "xbpm.open";
+  status.name = "XBPM";
+  status.show();
+
+  /** What waits for the person and what runs, seen with the panel closed. */
+  function showStatus(state: AppState): void {
+    const now = statusOf(state);
+    status.text = now.text;
+    status.tooltip = now.tooltip;
+    if (view) view.badge = now.tasks ? { value: now.tasks, tooltip: now.tooltip } : undefined;
+  }
+
   const documents = new VsCodeEditor(lang);
   const start = async (): Promise<Services & { bridge: VsCodeBridge; editor: EditorService }> => {
     const made = await VsCodeBridge.create(vs);
@@ -82,6 +104,9 @@ export function activate(context: vscode.ExtensionContext): void {
     made.onStarted = (runId, texts, files) => editor.started(runId, texts, files);
     bridge = made;
     surfaces.follow(made);
+    made.onState(showStatus);
+    showStatus(made.now());
+    made.boot();
     return { bridge: made, editor };
   };
   const services = start();
@@ -100,7 +125,6 @@ export function activate(context: vscode.ExtensionContext): void {
       surface: kind,
       lang: lang(),
     });
-    void services.then((s) => s.bridge.boot());
     return () => {
       listening.dispose();
       remove();
@@ -183,12 +207,6 @@ export function activate(context: vscode.ExtensionContext): void {
     return files.ok ? insert({ files: files.value }) : refuse(files.message);
   }
 
-  const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
-  status.text = "XBPM";
-  status.command = "xbpm.open";
-  status.name = "XBPM";
-  status.show();
-
   const command = (id: string, run: (...args: never[]) => unknown) => vscode.commands.registerCommand(id, run);
   const only = (uri: unknown) => (uri instanceof vscode.Uri ? uri : undefined);
 
@@ -196,8 +214,15 @@ export function activate(context: vscode.ExtensionContext): void {
     status,
     documents,
     { dispose: () => bridge?.dispose() },
+    { dispose: () => lastWindow.closed() },
+    vscode.window.onDidChangeWindowState((s) => s.focused && lastWindow.used()),
     command("xbpm.open", open),
     command("xbpm.openInEditor", () => openPanel(COLUMNS[config().get<string>("openIn", "sidebar")] ?? vscode.ViewColumn.Active)),
+    command("xbpm.tasks", async () => {
+      const made = (await services).bridge;
+      if (!surfaces.reveal()) await open();
+      made.openTasks();
+    }),
     command("xbpm.send", () => sendText(["selection", "method", "class"])),
     command("xbpm.sendSelection", () => sendText(["selection"])),
     command("xbpm.sendMethod", () => sendText(["method"])),
@@ -215,9 +240,14 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.window.registerWebviewViewProvider(
       VIEW,
       {
-        resolveWebviewView(view) {
-          const detach = attach(view.webview, { visible: () => view.visible, reveal: () => view.show() }, "sidebar");
-          view.onDidDispose(detach);
+        resolveWebviewView(shown) {
+          const detach = attach(shown.webview, { visible: () => shown.visible, reveal: () => shown.show() }, "sidebar");
+          view = shown;
+          if (bridge) showStatus(bridge.now());
+          shown.onDidDispose(() => {
+            detach();
+            if (view === shown) view = null;
+          });
         },
       },
       { webviewOptions: { retainContextWhenHidden: true } },

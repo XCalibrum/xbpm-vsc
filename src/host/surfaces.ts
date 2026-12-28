@@ -14,12 +14,16 @@ export class Surfaces {
   private readonly all = new Set<Surface>();
   private last: Surface | null = null;
   private off: (() => void)[] = [];
+  /** Pages that already talk. A screen asked for before that waits for the first of them. */
+  private readonly ready = new Set<Surface>();
+  private held: FromHost[] = [];
 
   add(surface: Surface): () => void {
     this.all.add(surface);
     this.last = surface;
     return () => {
       this.all.delete(surface);
+      this.ready.delete(surface);
       if (this.last === surface) this.last = [...this.all][0] ?? null;
     };
   }
@@ -34,18 +38,26 @@ export class Surfaces {
       bridge.onState((payload) => this.send({ type: "event", name: "state", payload })),
       bridge.onChatEvent((payload) => this.send({ type: "event", name: "chat", payload })),
       bridge.onShowTask((payload) => this.send({ type: "event", name: "showTask", payload })),
-      bridge.onShowRun((payload) => this.send({ type: "event", name: "showRun", payload })),
+      bridge.onShowRun((payload) => this.screen({ type: "event", name: "showRun", payload })),
     ];
   }
 
   async receive(services: Promise<Services> | Services, from: Surface, raw: unknown): Promise<void> {
     this.last = from;
+    this.ready.add(from);
     const answer = await dispatch(await services, raw);
     if (answer) from.post(answer);
+    this.held.splice(0).forEach((m) => from.post(m));
   }
 
   go(hash: string): void {
-    this.current?.post({ type: "event", name: "go", payload: hash });
+    this.screen({ type: "event", name: "go", payload: hash });
+  }
+
+  private screen(message: FromHost): void {
+    const to = this.current;
+    if (to && this.ready.has(to)) to.post(message);
+    else this.held.push(message);
   }
 
   /** The surface to talk to: the one used last when it can be seen, otherwise any that can. */

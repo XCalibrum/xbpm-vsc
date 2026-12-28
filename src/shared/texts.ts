@@ -55,6 +55,8 @@ const pl = {
   "run.sent": "wysłany tekst",
   "run.result": "wynik",
   "run.expired": "Tego wyniku nie ma już w pamięci. Otwórz go z historii w panelu XBPM.",
+  "bar.tasks": "Zadania dla Ciebie: {count}",
+  "bar.running": "W toku: {names}",
   "file.gone": "Załącznik „{name}” nie jest już w pamięci. Dołącz go jeszcze raz.",
 } as const;
 
@@ -114,6 +116,8 @@ const en: Record<Text, string> = {
   "run.sent": "sent text",
   "run.result": "result",
   "run.expired": "This result is no longer in memory. Open it from the history in the XBPM panel.",
+  "bar.tasks": "Tasks for you: {count}",
+  "bar.running": "Running: {names}",
   "file.gone": "The attachment “{name}” is no longer in memory. Attach it again.",
 };
 

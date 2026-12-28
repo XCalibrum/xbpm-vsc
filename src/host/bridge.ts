@@ -3,14 +3,15 @@ import { AppError } from "@desktop/main/errors";
 import { login } from "@desktop/main/oauth";
 import { discover, type Metadata } from "@desktop/main/oauthCore";
 import { RemoteBridge, fail, ok, type BridgeHost, type PickableFile } from "@desktop/main/remoteBridge";
-import { normalizeServer, serverCandidates } from "@desktop/main/server";
+import { isRunLink, normalizeServer, serverCandidates } from "@desktop/main/server";
 import { systemLang } from "@shared/i18n";
-import { MAX_ATTACHMENT_BYTES, type Account, type AttachmentRef, type Lang, type OpenTask, type Result } from "@shared/types";
+import { MAX_ATTACHMENT_BYTES, TERMINAL, type Account, type AppState, type AttachmentRef, type HistoryEntry, type Lang, type OpenTask, type Result } from "@shared/types";
 import type { UploadRequest } from "@shared/bridge";
 import { chars, MAX_MESSAGE, MAX_TEXT, type RunInfo } from "../shared/editor";
 import { say } from "../shared/texts";
 import { Consent, digest } from "./consent";
 import { AccountFile, SharedHistory, SharedSettings } from "./files";
+import { Announced } from "./once";
 import { SharedToken, type Secrets, type SharedTokenOptions } from "./tokenStore";
 
 /** The OAuth client of the extension (XBPM shows it as "XBPM w VS Code"). */
@@ -34,6 +35,8 @@ export interface VsHost {
   copy(text: string): PromiseLike<void>;
   pickFiles(): Promise<PickableFile[]>;
   notify(title: string, onClick: () => void): void;
+  /** How long this window waits before it announces something every window knows (0 in the window used last). */
+  turn(): number;
   /** A modal question. */
   confirm(message: string, yes: string): Promise<boolean>;
 }
@@ -49,19 +52,27 @@ interface Staged {
 }
 
 const MAX_STAGED = 30;
+/** A waiting run is announced by the window that started it and as a new task in XBPM. This long it is one event. */
+const SAME_EVENT_MS = 3 * 60_000;
+/** Runs of the history left open by a closed window, asked about at once, and how long the list waits for them. */
+const MAX_OPEN = 10;
+const OPEN_WAIT_MS = 4_000;
 
 interface Parts {
   settings: SharedSettings;
   vault: SharedToken;
+  history: SharedHistory;
   address: { server: string | null };
 }
 
 function parts(vs: VsHost, lock?: SharedTokenOptions): Parts {
   const address = { server: normalizeServer(vs.server()) };
   const lang: Lang = systemLang(vs.language);
+  const settings = new SharedSettings(vs.storageDir, lang, () => vs.server());
   return {
     address,
-    settings: new SharedSettings(vs.storageDir, lang, () => vs.server()),
+    settings,
+    history: new SharedHistory(vs.storageDir, () => settings.get().historyLimit),
     vault: new SharedToken(vs.secrets, () => address.server, vs.storageDir, lock),
   };
 }
@@ -73,7 +84,7 @@ function bridgeHost(vs: VsHost, p: Parts): BridgeHost {
     clientId: VSCODE_CLIENT_ID,
     settings: p.settings,
     vault: p.vault,
-    history: new SharedHistory(vs.storageDir, () => p.settings.get().historyLimit),
+    history: p.history,
     account: new AccountFile(vs.storageDir),
     exclusive: p.vault.exclusive,
     go: (hash) => vs.go(hash),
@@ -91,6 +102,9 @@ export class VsCodeBridge extends RemoteBridge {
   private abort: AbortController | null = null;
   private booted = false;
   private readonly runCbs = new Set<(runId: string) => void>();
+  private readonly announced: Announced;
+  /** Runs started here whose first task the person knows from the run itself. */
+  private readonly knownRuns = new Set<string>();
   private readonly staged = new Map<string, Staged>();
   readonly consent: Consent;
   /** A run started with these texts and attachments (digests). */
@@ -101,6 +115,7 @@ export class VsCodeBridge extends RemoteBridge {
     private readonly p: Parts,
   ) {
     super(bridgeHost(vs, p));
+    this.announced = new Announced(vs.storageDir);
     const signOut = this.signOut;
     this.signOut = async () => {
       // the sign out revokes the latest token, and no other window renews it meanwhile
@@ -207,7 +222,7 @@ export class VsCodeBridge extends RemoteBridge {
     return this.p.address.server;
   }
 
-  /** Called when the panel is shown for the first time: reads the account and starts following tasks. */
+  /** Called at the start of VS Code: reads the account and starts following tasks, also with the panel closed. */
   boot(): void {
     if (this.booted) return;
     this.booted = true;
@@ -310,8 +325,69 @@ export class VsCodeBridge extends RemoteBridge {
     this.abort?.abort();
   };
 
-  /** Notifications about new tasks come with the tasks stage (they must show in one window only). */
-  protected override tasksArrived(_tasks: OpenTask[], _first: boolean): void {}
+  // --- notifications, once for all windows ----------------------------------------------------------------
+
+  private key(what: string): string {
+    return `${this.serverAddress() ?? ""}|${this.account?.username ?? ""}|${what}`;
+  }
+
+  protected override tasksArrived(tasks: OpenTask[], first: boolean): void {
+    void this.announce(tasks, first).catch(() => undefined);
+  }
+
+  private async announce(tasks: OpenTask[], first: boolean): Promise<void> {
+    const wait = this.vs.turn();
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    const ids = new Set(this.tasks.list().map((t) => t.id));
+    // decided or signed out in the meantime
+    const open = tasks.filter((t) => ids.has(t.id));
+    const taken = new Set(await this.announced.take(open.map((t) => this.key(`task:${t.id}`))));
+    const waiting = new Set(this.tracker.list().filter((r) => r.status === "waiting_human").map((r) => r.id));
+    const known = (run: string) => waiting.has(run) && !this.knownRuns.has(run) && this.knownRuns.add(run).size > 0;
+    const fresh = open.filter((t) => taken.has(this.key(`task:${t.id}`)) && !known(t.run_id) && !this.announced.recent(this.key(`run:${t.run_id}`), SAME_EVENT_MS));
+    if (!fresh.length) return;
+    await this.announced.take(fresh.map((t) => this.key(`run:${t.run_id}`)));
+    this.announceTasks(fresh, first);
+  }
+
+  protected override toast(title: string, body: string, onClick: () => void, key?: string): void {
+    const waiting = key?.startsWith("waiting_human:") ? this.key(`run:${key.slice("waiting_human:".length)}`) : null;
+    if (!waiting) return super.toast(title, body, onClick, key);
+    if (this.announced.recent(waiting, SAME_EVENT_MS)) return;
+    void this.announced
+      .take([waiting])
+      .catch(() => [])
+      .then(() => super.toast(title, body, onClick, key));
+  }
+
+  // --- history --------------------------------------------------------------------------------------------
+
+  /** A window closed during a run leaves it open in the history. XBPM knows how it ended. */
+  private async closeOpenRuns(): Promise<void> {
+    const followed = new Set(this.tracker.list().map((r) => r.id));
+    const open = this.p.history.list().filter((e) => !TERMINAL.has(e.status) && !followed.has(e.id)).slice(0, MAX_OPEN);
+    if (!open.length || !this.hasToken()) return;
+    const client = await this.ensureClient();
+    await Promise.all(
+      open
+        // the history may hold runs of another XBPM
+        .filter((e) => isRunLink(e.url, client.meta.authorization_endpoint))
+        .map(async (e) => {
+          const now = await client.run(e.id).catch(() => null);
+          if (now && now.status !== e.status) this.p.history.save({ ...e, status: now.status, result: now.result || now.summary || "", error: now.error, url: now.url });
+        }),
+    );
+  }
+
+  override history = async (): Promise<HistoryEntry[]> => {
+    await Promise.race([this.closeOpenRuns().catch(() => undefined), new Promise((r) => setTimeout(r, OPEN_WAIT_MS))]);
+    return this.p.history.list();
+  };
+
+  /** For the status bar. */
+  now(): AppState {
+    return this.state();
+  }
 
   setShortcut = async () => ok(this.state());
 
