@@ -141,6 +141,10 @@ export class VsCodeBridge extends RemoteBridge {
     return new VsCodeBridge(vs, p);
   }
 
+  server(): string {
+    return this.p.address.server ?? "";
+  }
+
   lang(): Lang {
     return this.p.settings.get().lang;
   }

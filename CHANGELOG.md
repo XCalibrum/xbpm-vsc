@@ -21,3 +21,6 @@
   the tasks and shows a run in progress, also with the panel closed.
 - A run left open in the history by a closed window gets its ending from XBPM.
 - Colours for the high contrast themes and a layout for a narrow panel.
+- Pinned actions: a process, what to take from the editor and the file types. They show in the light bulb, in the
+  command palette and, when turned on, above classes and methods. An action opens the filled in form, the start is
+  always a click. Actions are kept in the folder of the extension, never read from a repository.

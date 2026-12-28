@@ -7,6 +7,7 @@ import { Surfaces, type Surface } from "../src/host/surfaces";
 import { createClient } from "../src/webview/client";
 import type { FromHost } from "../src/host/protocol";
 import type { XbpmBridge } from "@shared/bridge";
+import type { ActionApi } from "../src/shared/actions";
 import type { EditorApi } from "../src/shared/editor";
 import { FakeSecretStorage, FakeXbpm, SERVER, fakeHost, tempDir } from "./fakes";
 
@@ -160,7 +161,7 @@ it("keeps a screen asked for by a notification until a page is there to show it"
   let deliver: (m: FromHost) => void = () => undefined;
   const surface: Surface = { post: (m) => deliver(m), visible: () => true, reveal: () => undefined };
   surfaces.add(surface);
-  const client = createClient({ postMessage: (m) => void surfaces.receive({ bridge, editor: {} as EditorApi }, surface, m), listen: (cb) => (deliver = cb) });
+  const client = createClient({ postMessage: (m) => void surfaces.receive({ bridge, editor: {} as EditorApi, actions: {} as ActionApi }, surface, m), listen: (cb) => (deliver = cb) });
   const screens: string[] = [];
   client.onGo((h) => screens.push(h));
   await client.bridge.getState();

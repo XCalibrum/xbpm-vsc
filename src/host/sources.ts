@@ -15,6 +15,9 @@ export interface CodeSymbol {
   name: string;
   type: "class" | "method" | "other";
   span: Span;
+  /** Where the name is, when the language says so (a span may start with a comment or a decorator). */
+  line?: number;
+  column?: number;
 }
 
 /** A document with the cursor of the editor that shows it. */

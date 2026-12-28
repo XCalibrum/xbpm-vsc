@@ -70,9 +70,10 @@ html body .settings button.primary.primary:not(.link):not(.chip-remove) { backgr
 
 @media (max-width: 640px) {
   html body[data-view="settings"] .shell { flex-direction: column; }
-  html body[data-view="settings"] .side { width: 100%; flex-direction: row; align-items: center; gap: 8px; padding: 44px 10px 8px; border-right: 0; overflow-x: auto; }
+  html body[data-view="settings"] .side { width: 100%; flex-direction: row; align-items: center; gap: 8px; padding: 44px 10px 8px; border-right: 0; }
   html body[data-view="settings"] .side .brand, html body[data-view="settings"] .side .version { display: none; }
-  html body[data-view="settings"] .side nav { flex-direction: row; margin: 0; }
+  html body[data-view="settings"] .side nav { flex-direction: row; flex-wrap: wrap; margin: 0; }
+  html body[data-view="settings"] .tab { width: auto; padding: 6px 9px; }
   html body[data-view="settings"] .settings { padding: 14px 10px 24px; }
 }
 
@@ -147,3 +148,18 @@ html body #f-text { font-family: var(--vscode-editor-font-family); font-size: 12
 html body.vscode-high-contrast[class] .panel,
 html body.vscode-high-contrast[class][data-view] { --accent: var(--vscode-focusBorder); --accent-ink: var(--vscode-editor-background); }
 @media (max-width: 300px) { html body .panel header .neuro.mini { display: none; } }
+
+/* pinned actions */
+.act-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.act-list li { display: flex; align-items: center; gap: 6px; }
+html body .settings .act-list .run-link { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px; text-align: left; border-radius: 8px; }
+.act-list .run-link .name, .act-list .run-link .muted { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-list .run-link .muted { font-size: 12px; }
+html body .settings .act-list button.icon { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent !important; color: var(--foam-muted); cursor: pointer; }
+html body .settings .act-list button.icon:hover { background: var(--vscode-list-hoverBackground) !important; color: var(--foam); }
+html body .settings section > button.link { align-self: flex-start; }
+.act-form { display: flex; flex-direction: column; gap: 12px; }
+.act-form .field { display: flex; flex-direction: column; gap: 4px; }
+.act-form input, .act-form select, .settings .field > input[type="text"] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid; border-radius: 6px; font: inherit; }
+html body .settings .act-process { text-align: left; width: 100%; padding: 7px 10px; border-radius: 6px; }
+.settings .row { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 8px; }

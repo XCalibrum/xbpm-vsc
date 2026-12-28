@@ -7,6 +7,7 @@ import type { Client } from "./client";
 let client: Client | null = null;
 export const setClient = (c: Client): void => void (client = c);
 export const editor = () => client!.editor;
+export const actions = () => client!.actions;
 
 // --- texts taken from the editor --------------------------------------------------------------------------
 

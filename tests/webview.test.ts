@@ -9,6 +9,7 @@ import { html } from "../src/host/html";
 import { withFileLock } from "../src/host/lock";
 import { parseCall, type FromHost } from "../src/host/protocol";
 import { Surfaces, type Surface } from "../src/host/surfaces";
+import type { ActionApi } from "../src/shared/actions";
 import type { EditorApi } from "../src/shared/editor";
 import { tempDir } from "./fakes";
 
@@ -28,7 +29,7 @@ describe("messages of the webview", () => {
 
   it("passes on only the settings the windows may change here", async () => {
     const saveSettings = vi.fn(async () => ({ ok: true }));
-    await dispatch({ bridge: { saveSettings } as unknown as XbpmBridge, editor: {} as EditorApi }, call("saveSettings", { lang: "en", server: "https://evil.example.com", autostart: true }));
+    await dispatch({ bridge: { saveSettings } as unknown as XbpmBridge, editor: {} as EditorApi, actions: {} as ActionApi }, call("saveSettings", { lang: "en", server: "https://evil.example.com", autostart: true }));
     expect(saveSettings).toHaveBeenCalledWith({ lang: "en" });
   });
 
@@ -50,7 +51,7 @@ describe("messages of the webview", () => {
     const surface: Surface = { post: (m) => deliver(structuredClone(m)), visible: () => true, reveal: () => undefined };
     surfaces.add(surface);
     const client = createClient({
-      postMessage: (m) => void surfaces.receive({ bridge, editor }, surface, structuredClone(m)),
+      postMessage: (m) => void surfaces.receive({ bridge, editor, actions: {} as ActionApi }, surface, structuredClone(m)),
       listen: (cb) => (deliver = cb),
     });
     const states: unknown[] = [];

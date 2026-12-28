@@ -7,6 +7,8 @@ import type { FromHost } from "../host/protocol";
 import { Chrome } from "./Chrome";
 import { createClient } from "./client";
 import { piecesIn, remember, setClient, toFiles } from "./editorStore";
+import { ActionsTab } from "./ActionsTab";
+import { say } from "../shared/texts";
 import { RunDetails, RunTools } from "./Result";
 import { Summary } from "./Summary";
 import { TextTools } from "./TextTools";
@@ -31,6 +33,7 @@ setExtras({
   Summary,
   RunTools,
   RunDetails,
+  tabs: [{ id: "actions", label: (lang) => say(lang === "en" ? "en" : "pl")("act.title"), icon: "M13 3L5 14h6l-1 7 8-11h-6z", Body: ActionsTab }],
   // a typed command starts at once like on the desktop, anything taken from the editor is shown first
   review: ({ process, text, files }) => files > 0 || piecesIn(text).length > 0 || process.inputs.some((f) => f.key !== process.input_key),
 });

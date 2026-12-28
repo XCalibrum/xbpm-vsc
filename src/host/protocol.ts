@@ -1,3 +1,4 @@
+import type { ActionApi } from "../shared/actions";
 import type { EditorApi } from "../shared/editor";
 
 /**
@@ -5,7 +6,7 @@ import type { EditorApi } from "../shared/editor";
  * name, the host answers only the names listed here, each with its arguments checked.
  */
 
-type Kind = "string" | "string?" | "number" | "object" | "strings";
+type Kind = "string" | "string?" | "number" | "object" | "strings" | "boolean";
 
 export const METHODS = {
   getState: [],
@@ -78,14 +79,24 @@ export const EDITOR = {
   insertResult: ["string", "string"],
 } as const satisfies Record<keyof EditorApi, readonly Kind[]>;
 
+/** Calls about the pinned actions. */
+export const ACTIONS = {
+  listActions: [],
+  saveAction: ["object"],
+  removeAction: ["string"],
+  setCodeLens: ["boolean"],
+} as const satisfies Record<keyof ActionApi, readonly Kind[]>;
+
 export type BridgeMethod = keyof typeof METHODS;
 export type EditorMethod = keyof typeof EDITOR;
-export type Method = BridgeMethod | EditorMethod;
+export type ActionMethod = keyof typeof ACTIONS;
+export type Method = BridgeMethod | EditorMethod | ActionMethod;
 
-const ALL: Record<Method, readonly Kind[]> = { ...METHODS, ...EDITOR };
+const ALL: Record<Method, readonly Kind[]> = { ...METHODS, ...EDITOR, ...ACTIONS };
 const has = (list: object, name: string) => Object.prototype.hasOwnProperty.call(list, name);
 
 export const isEditorMethod = (name: Method): name is EditorMethod => has(EDITOR, name);
+export const isActionMethod = (name: Method): name is ActionMethod => has(ACTIONS, name);
 
 /** Calls that return nothing at once: the webview does not wait for them. */
 export const ONE_WAY = ["openPanel", "tryPanel", "closePanel", "openSettings", "bubbleClick", "openTasks", "closeTasks", "openChat", "watchChat"] as const satisfies readonly BridgeMethod[];
@@ -112,6 +123,8 @@ function fits(kind: Kind, value: unknown): boolean {
       return typeof value === "number" && Number.isFinite(value);
     case "object":
       return typeof value === "object" && value !== null && !Array.isArray(value);
+    case "boolean":
+      return typeof value === "boolean";
     case "strings":
       return Array.isArray(value) && value.every((x) => typeof x === "string");
   }

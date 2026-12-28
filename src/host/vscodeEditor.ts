@@ -17,19 +17,21 @@ const CLASSES = new Set([K.Class, K.Interface, K.Struct, K.Enum]);
 const METHODS = new Set([K.Method, K.Function, K.Constructor]);
 const typeOf = (kind: vscode.SymbolKind): CodeSymbol["type"] => (CLASSES.has(kind) ? "class" : METHODS.has(kind) ? "method" : "other");
 
-const toSpan = (r: vscode.Range): Span => ({ start: { line: r.start.line, character: r.start.character }, end: { line: r.end.line, character: r.end.character } });
+export const toSpan = (r: vscode.Range): Span => ({ start: { line: r.start.line, character: r.start.character }, end: { line: r.end.line, character: r.end.character } });
 export const toRange = (s: Span): vscode.Range => new vscode.Range(s.start.line, s.start.character, s.end.line, s.end.character);
 
 const nameOf = (uri: vscode.Uri) => uri.path.slice(uri.path.lastIndexOf("/") + 1);
-const usable = (doc: vscode.TextDocument) => !NOT_DOCUMENTS.has(doc.uri.scheme) && doc.uri.scheme !== SCHEME;
+export const pathOf = (uri: vscode.Uri) => (vscode.workspace.getWorkspaceFolder(uri) ? vscode.workspace.asRelativePath(uri) : nameOf(uri));
+export const isDocument = (doc: vscode.TextDocument) => !NOT_DOCUMENTS.has(doc.uri.scheme) && doc.uri.scheme !== SCHEME;
 
 type AnySymbol = vscode.DocumentSymbol | vscode.SymbolInformation;
 
 function flat(list: AnySymbol[], out: CodeSymbol[] = []): CodeSymbol[] {
   for (const s of list) {
     const range = "location" in s ? s.location.range : s.range;
-    // some extensions add the arguments to the name
-    out.push({ name: s.name.replace(/\(.*$/s, "").trim() || s.name, type: typeOf(s.kind), span: toSpan(range) });
+    // TypeScript lists functions passed as arguments too, nobody means those by "method". Some extensions add the
+    // arguments to the name.
+    if (!/\) callback$|^<function>$/.test(s.name)) out.push({ name: s.name.replace(/\(.*$/s, "").trim() || s.name, type: typeOf(s.kind), span: toSpan(range), ...("selectionRange" in s ? { line: s.selectionRange.start.line, column: s.selectionRange.start.character } : {}) });
     if ("children" in s) flat(s.children, out);
   }
   return out;
@@ -59,7 +61,7 @@ function view(doc: vscode.TextDocument, selection: Span): DocView {
   return {
     uri: doc.uri.toString(),
     name: nameOf(doc.uri),
-    path: vscode.workspace.getWorkspaceFolder(doc.uri) ? vscode.workspace.asRelativePath(doc.uri) : nameOf(doc.uri),
+    path: pathOf(doc.uri),
     language: doc.languageId,
     selection,
     text: (span) => plain(doc.getText(span && toRange(span))),
@@ -80,7 +82,7 @@ export class VsCodeEditor implements EditorHost, vscode.TextDocumentContentProvi
 
   constructor(private readonly lang: () => Lang) {
     const keep = (e: vscode.TextEditor | undefined) => {
-      if (e && usable(e.document)) this.last = e;
+      if (e && isDocument(e.document)) this.last = e;
     };
     keep(vscode.window.activeTextEditor);
     this.own = [
@@ -110,7 +112,7 @@ export class VsCodeEditor implements EditorHost, vscode.TextDocumentContentProvi
 
   current(): DocView | null {
     const active = vscode.window.activeTextEditor;
-    const editor = active && usable(active.document) ? active : this.last;
+    const editor = active && isDocument(active.document) ? active : this.last;
     if (!editor || editor.document.isClosed) return null;
     return view(editor.document, toSpan(editor.selection));
   }
@@ -136,7 +138,7 @@ export class VsCodeEditor implements EditorHost, vscode.TextDocumentContentProvi
             ? input.modified
             : null;
       if (!uri || uri.scheme === SCHEME || NOT_DOCUMENTS.has(uri.scheme)) continue;
-      out.set(uri.toString(), { uri: uri.toString(), name: nameOf(uri), path: vscode.workspace.getWorkspaceFolder(uri) ? vscode.workspace.asRelativePath(uri) : nameOf(uri) });
+      out.set(uri.toString(), { uri: uri.toString(), name: nameOf(uri), path: pathOf(uri) });
     }
     return [...out.values()];
   }

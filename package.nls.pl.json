@@ -11,11 +11,13 @@
   "command.sendPath": "Użyj ścieżki",
   "command.sendTabs": "Użyj listy otwartych kart",
   "command.attach": "Dołącz plik",
+  "command.runAction": "Uruchom przypiętą akcję",
   "config.server": "Adres XBPM, ten sam, który otwierasz w przeglądarce. Ustawisz go też na ekranie logowania w panelu.",
   "config.openIn": "Gdzie polecenie **XBPM: Otwórz** i przycisk XBPM na pasku stanu pokazują XBPM.",
   "config.openIn.sidebar": "Zakładka XBPM na pasku bocznym (domyślnie prawym, można ją przeciągnąć gdzie indziej)",
   "config.openIn.beside": "Karta edytora obok bieżącej",
   "config.openIn.column1": "Karta edytora w pierwszej kolumnie",
   "config.openIn.column2": "Karta edytora w drugiej kolumnie",
-  "config.openIn.column3": "Karta edytora w trzeciej kolumnie"
+  "config.openIn.column3": "Karta edytora w trzeciej kolumnie",
+  "config.codeLens": "Pokazuj przypięte akcje nad klasami i metodami."
 }

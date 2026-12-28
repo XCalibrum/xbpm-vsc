@@ -11,11 +11,13 @@
   "command.sendPath": "Use the path",
   "command.sendTabs": "Use the list of open tabs",
   "command.attach": "Attach the file",
+  "command.runAction": "Run a pinned action",
   "config.server": "XBPM address, the same one you open in the browser. It is also set on the sign in screen of the panel.",
   "config.openIn": "Where the **XBPM: Open** command and the XBPM button on the status bar show XBPM.",
   "config.openIn.sidebar": "The XBPM tab of the side bar (the right one by default, you can drag it elsewhere)",
   "config.openIn.beside": "An editor tab beside the current one",
   "config.openIn.column1": "An editor tab in the first column",
   "config.openIn.column2": "An editor tab in the second column",
-  "config.openIn.column3": "An editor tab in the third column"
+  "config.openIn.column3": "An editor tab in the third column",
+  "config.codeLens": "Show the pinned actions above classes and methods."
 }

@@ -107,6 +107,11 @@
         "command": "xbpm.attach",
         "title": "%command.attach%",
         "category": "XBPM"
+      },
+      {
+        "command": "xbpm.runAction",
+        "title": "%command.runAction%",
+        "category": "XBPM"
       }
     ],
     "menus": {
@@ -208,6 +213,12 @@
           "default": "sidebar",
           "scope": "application",
           "markdownDescription": "%config.openIn%"
+        },
+        "xbpm.codeLens": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "%config.codeLens%"
         }
       }
     },

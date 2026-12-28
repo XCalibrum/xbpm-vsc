@@ -1,6 +1,7 @@
 import type { XbpmBridge } from "@shared/bridge";
 import type { Capture } from "@shared/types";
-import { EDITOR, METHODS, ONE_WAY, type Call, type FromHost, type Method } from "../host/protocol";
+import { ACTIONS, EDITOR, METHODS, ONE_WAY, type Call, type FromHost, type Method } from "../host/protocol";
+import type { ActionApi } from "../shared/actions";
 import type { EditorApi, Opening } from "../shared/editor";
 
 /** `window.xbpm` of the webview: every call becomes a message to the extension host. */
@@ -16,6 +17,7 @@ type Events = Extract<FromHost, { type: "event" }>["name"];
 export interface Client {
   bridge: XbpmBridge;
   editor: EditorApi;
+  actions: ActionApi;
   /** A command of VS Code left a text or files to take with `takeInsertion`. */
   onInsert(cb: () => void): () => void;
   /** The host asks for another screen (`tasks`, `settings`, `chat?agent=…`, empty for the panel). */
@@ -51,7 +53,7 @@ export function createClient(port: Port, asCapture: (o: Opening) => Capture = ()
 
   const oneWay = new Set<Method>(ONE_WAY);
   const calls = Object.fromEntries(
-    ([...Object.keys(METHODS), ...Object.keys(EDITOR)] as Method[]).map((method) => [
+    ([...Object.keys(METHODS), ...Object.keys(EDITOR), ...Object.keys(ACTIONS)] as Method[]).map((method) => [
       method,
       (...args: unknown[]) => {
         const id = ++serial;
@@ -95,5 +97,5 @@ export function createClient(port: Port, asCapture: (o: Opening) => Capture = ()
     pinPanel: () => undefined,
   } as unknown as XbpmBridge;
 
-  return { bridge, editor, onInsert: (cb) => on("insert", cb), onGo: (cb) => on("go", cb) };
+  return { bridge, editor, actions: calls as unknown as ActionApi, onInsert: (cb) => on("insert", cb), onGo: (cb) => on("go", cb) };
 }

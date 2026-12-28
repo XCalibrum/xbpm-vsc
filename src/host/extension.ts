@@ -5,13 +5,17 @@ import { systemLang, translate } from "@shared/i18n";
 import type { AppState, Lang } from "@shared/types";
 import { chars, MAX_TEXT, type Insertion } from "../shared/editor";
 import { say } from "../shared/texts";
+import { Actions } from "./actions";
 import { VsCodeBridge, type VsHost } from "./bridge";
 import type { Services } from "./dispatch";
+import type { DocView, Pos } from "./sources";
 import { EditorService, tooLong } from "./editorService";
+import { Hints } from "./hints";
 import { html } from "./html";
 import { LastWindow } from "./once";
 import { statusOf } from "./status";
 import { Surfaces, type Surface } from "./surfaces";
+import { fitsFile, type PinnedAction } from "../shared/actions";
 import { VsCodeEditor } from "./vscodeEditor";
 
 const VIEW = "xbpm.panel";
@@ -98,6 +102,19 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   const documents = new VsCodeEditor(lang);
+  // like the address: a repository must not turn anything on
+  const codeLens = () => config().inspect<boolean>("codeLens")?.globalValue === true;
+  const actions = new Actions({
+    storageDir: vs.storageDir,
+    server: () => bridge?.server() ?? "",
+    say: () => say(lang()),
+    codeLens,
+    setCodeLens: (on) => config().update("codeLens", on, vscode.ConfigurationTarget.Global),
+    changed: () => hints.refresh(),
+  });
+  // nothing is offered to a person who is signed out
+  const pinned = () => (bridge?.now().account ? actions.list() : []);
+  const hints = new Hints(pinned, codeLens);
   const start = async (): Promise<Services & { bridge: VsCodeBridge; editor: EditorService }> => {
     const made = await VsCodeBridge.create(vs);
     const editor = new EditorService(documents, made, made.consent, lang);
@@ -105,9 +122,15 @@ export function activate(context: vscode.ExtensionContext): void {
     bridge = made;
     surfaces.follow(made);
     made.onState(showStatus);
+    let who = "";
+    made.onState((s) => {
+      const now = `${made.server()}|${s.account?.username ?? ""}`;
+      if (now !== who) hints.refresh();
+      who = now;
+    });
     showStatus(made.now());
     made.boot();
-    return { bridge: made, editor };
+    return { bridge: made, editor, actions };
   };
   const services = start();
 
@@ -207,12 +230,58 @@ export function activate(context: vscode.ExtensionContext): void {
     return files.ok ? insert({ files: files.value }) : refuse(files.message);
   }
 
+  /** Opens the form of a pinned action, filled in. The person looks at it and starts it. */
+  async function runAction(id: unknown, uri: unknown, at: unknown): Promise<void> {
+    const { bridge: xbpm, editor } = await services;
+    const t = say(lang());
+    if (!xbpm.now().account) return open();
+    const here = documents.current();
+    const p = at as Partial<Pos> | undefined;
+    const place = typeof p?.line === "number" && typeof p.character === "number" ? { line: p.line, character: p.character } : undefined;
+    const doc: DocView | null = uri instanceof vscode.Uri && (place || here?.uri !== uri.toString()) ? await documents.docAt(uri.toString(), place) : here;
+    const action = typeof id === "string" ? pinned().find((a) => a.id === id) : await chooseAction(doc);
+    if (!action) return;
+    if (!doc) return refuse(t("src.noEditor"));
+    const list = await xbpm.listProcesses();
+    if (list.ok && !list.value.some((x) => x.id === action.processId)) return refuse(t("act.gone", { name: action.processName || action.name }));
+    let asFile = action.as === "file";
+    if (!asFile) {
+      const taken = await editor.take(action.source, doc);
+      if (!taken.ok) return refuse(taken.message);
+      if (!tooLong(taken.value.text)) {
+        editor.openForm({ processId: action.processId, source: taken.value });
+        surfaces.go("");
+        return hand("form");
+      }
+      const yes = t("src.asFile");
+      const long = t("src.tooLong", { count: chars(taken.value.text), max: MAX_TEXT });
+      asFile = (await vscode.window.showWarningMessage(`XBPM: ${long}`, yes)) === yes;
+      if (!asFile) return;
+    }
+    const files = await editor.takeFile(action.source, doc);
+    if (!files.ok) return refuse(files.message);
+    editor.openForm({ processId: action.processId, files: files.value });
+    surfaces.go("");
+    return hand("form");
+  }
+
+  async function chooseAction(doc: DocView | null): Promise<PinnedAction | undefined> {
+    const t = say(lang());
+    const fitting = pinned().filter((a) => !doc || fitsFile(a.files, doc.path));
+    if (!fitting.length) return void refuse(t("act.none"));
+    const picked = await vscode.window.showQuickPick(
+      fitting.map((action) => ({ label: action.name, description: action.processName === action.name ? "" : action.processName, detail: t(`src.${action.source}`), action })),
+    );
+    return picked?.action;
+  }
+
   const command = (id: string, run: (...args: never[]) => unknown) => vscode.commands.registerCommand(id, run);
   const only = (uri: unknown) => (uri instanceof vscode.Uri ? uri : undefined);
 
   context.subscriptions.push(
     status,
     documents,
+    hints,
     { dispose: () => bridge?.dispose() },
     { dispose: () => lastWindow.closed() },
     vscode.window.onDidChangeWindowState((s) => s.focused && lastWindow.used()),
@@ -223,6 +292,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!surfaces.reveal()) await open();
       made.openTasks();
     }),
+    command("xbpm.runAction", runAction),
     command("xbpm.send", () => sendText(["selection", "method", "class"])),
     command("xbpm.sendSelection", () => sendText(["selection"])),
     command("xbpm.sendMethod", () => sendText(["method"])),
@@ -256,6 +326,7 @@ export function activate(context: vscode.ExtensionContext): void {
       if (e.key.startsWith("xbpm.token:")) void bridge?.storageChanged();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("xbpm.codeLens")) hints.refresh();
       if (e.affectsConfiguration("xbpm.server")) void bridge?.serverChanged();
     }),
   );
