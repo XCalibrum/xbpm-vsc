@@ -194,3 +194,21 @@ it("keeps settings and history in the folder of the extension", async () => {
   expect(existsSync(join(dir, "settings.json"))).toBe(true);
   expect((await bridge.getState()).settings.historyLimit).toBe(50);
 });
+
+it("follows the language of VS Code until the person or XBPM has one", async () => {
+  const [xbpm, secrets, dir] = [new FakeXbpm(), new FakeSecretStorage(), tempDir()];
+  const open = async (language: string) => {
+    const host = fakeHost(xbpm, secrets.window(), dir, SERVER);
+    host.language = language;
+    const bridge = await VsCodeBridge.create(host);
+    const { lang } = bridge.now().settings;
+    return { bridge, lang };
+  };
+  const first = await open("en");
+  await first.bridge.saveSettings({ historyLimit: 50 });
+  expect(first.lang).toBe("en");
+  const next = await open("pl");
+  expect(next.lang).toBe("pl");
+  await next.bridge.saveSettings({ lang: "en", langAuto: false });
+  expect((await open("pl")).lang).toBe("en");
+});

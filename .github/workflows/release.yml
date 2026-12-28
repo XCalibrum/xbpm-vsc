@@ -1,0 +1,126 @@
+# A release is built only here, from the tagged public code: set the version in package.json and CHANGELOG.md, tag
+# vX.Y.Z and push the tag. The release carries the VSIX, SHA256SUMS.txt and a signed build provenance (check it with:
+# gh attestation verify xbpm-vsc-X.Y.Z.vsix --repo XCalibrum/xbpm-vsc).
+#
+# The build job installs dependencies with read access only, the job that writes the release runs no dependency code.
+# The Marketplace gets the very same file, without any stored token (Trusted Publishing). That job starts only when the
+# repository variable MARKETPLACE_PUBLISH is "true".
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: xbpm-vsc
+      - name: Tag matches the version, and the changelog knows it
+        shell: bash
+        working-directory: xbpm-vsc
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version" >&2
+            exit 1
+          fi
+          if ! grep -qxF "## $version" CHANGELOG.md; then
+            echo "CHANGELOG.md has no heading \"## $version\"" >&2
+            exit 1
+          fi
+      - name: Read the pinned XBPM Desktop commit
+        id: desktop
+        shell: bash
+        run: echo "commit=$(node -p "require('./xbpm-vsc/desktop.json').commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: XCalibrum/xbpm-desktop
+          ref: ${{ steps.desktop.outputs.commit }}
+          persist-credentials: false
+          path: xbpm-desktop
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: xbpm-vsc
+      - run: npm run lint
+        working-directory: xbpm-vsc
+      - run: npm test
+        working-directory: xbpm-vsc
+      - run: npm run package
+        working-directory: xbpm-vsc
+      - name: Name with the version, and the notes of this version
+        shell: bash
+        working-directory: xbpm-vsc
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir out
+          cp dist/xbpm-vsc.vsix "out/xbpm-vsc-$version.vsix"
+          awk -v h="## $version" '$0 == h { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > out/notes.md
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          if-no-files-found: error
+          path: xbpm-vsc/out/*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: out
+      - name: Sum of the VSIX
+        working-directory: out
+        run: |
+          sha256sum -- *.vsix > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: out/*.vsix
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$REPO" out/*.vsix out/SHA256SUMS.txt \
+            --verify-tag \
+            --title "XBPM for VS Code ${GITHUB_REF_NAME#v}" \
+            --notes-file out/notes.md
+
+  marketplace:
+    needs: publish
+    if: vars.MARKETPLACE_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # only for the locked version of vsce, the extension itself is the file built above
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release
+          path: out
+      - name: Publish in the Visual Studio Marketplace
+        run: npx --no-install vsce publish --oidc --packagePath out/*.vsix

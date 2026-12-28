@@ -5,7 +5,7 @@ import { Consent } from "../src/host/consent";
 import { EditorService, partName, safeName, type EditorHost } from "../src/host/editorService";
 import { findKeys, isSensitiveName } from "../src/host/secrets";
 import { linesOf, type CodeSymbol, type DocView, type Pos, type Span } from "../src/host/sources";
-import { chars, codeOf, forMessage, type RunInfo, type SourceText } from "../src/shared/editor";
+import { chars, codeOf, forMessage, withPiece, type RunInfo, type SourceText } from "../src/shared/editor";
 import { say, TEXTS } from "../src/shared/texts";
 import { FakeSecretStorage, FakeXbpm, fakeHost, SERVER, tempDir } from "./fakes";
 
@@ -281,6 +281,14 @@ describe("small rules", () => {
     expect(codeOf("```\na\n```\ntekst\n```\nb\n```").code).toBe(false);
     expect(codeOf("zwykły tekst")).toEqual({ text: "zwykły tekst", code: false });
     expect(codeOf("````md\n```js\nx\n```\n````")).toEqual({ text: "```js\nx\n```", code: true });
+  });
+
+  it("puts a piece in a field without losing what was written and without doubling it", () => {
+    expect(withPiece("", "A", [])).toBe("A");
+    expect(withPiece("A", "B", ["A"])).toBe("B");
+    expect(withPiece("Check this:\n", "A", [])).toBe("Check this:\n\nA");
+    expect(withPiece("Check this:\n\nA", "B", ["A"])).toBe("Check this:\n\nA\n\nB");
+    expect(withPiece("Check this:\n\nA", "A", ["A"])).toBe("Check this:\n\nA");
   });
 
   it("writes a piece for an agent with a fence longer than any inside", () => {

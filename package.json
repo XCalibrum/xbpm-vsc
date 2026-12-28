@@ -246,7 +246,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint . && npm run typecheck",
     "test": "vitest run",
-    "package": "node scripts/build.mjs && vsce package --no-dependencies --out dist/xbpm-vsc.vsix"
+    "package": "node scripts/build.mjs && node --experimental-require-module --no-warnings node_modules/@vscode/vsce/vsce package --no-dependencies --out dist/xbpm-vsc.vsix"
   },
   "devDependencies": {
     "@eslint/js": "9.15.0",
@@ -254,7 +254,7 @@
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "@types/vscode": "1.106.0",
-    "@vscode/vsce": "3.6.0",
+    "@vscode/vsce": "4.1.1",
     "dompurify": "3.2.6",
     "esbuild": "0.25.12",
     "eslint": "9.15.0",

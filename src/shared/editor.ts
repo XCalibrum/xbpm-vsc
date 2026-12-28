@@ -111,3 +111,12 @@ export function forMessage(s: SourceText): string {
   const fence = "`".repeat(Math.max(3, longest + 1));
   return `${s.path}:${s.lines[0]}-${s.lines[1]}\n${fence}${s.language}\n${s.text}\n${fence}`;
 }
+
+/**
+ * A text field with a new piece of the editor: in place of a piece that was all there was, otherwise below what the
+ * person wrote. The same piece is not added twice.
+ */
+export function withPiece(value: string, piece: string, known: string[]): string {
+  if (!value.trim() || known.includes(value)) return piece;
+  return value.includes(piece) ? value : `${value.replace(/\n+$/, "")}\n\n${piece}`;
+}

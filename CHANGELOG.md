@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (not released)
+## 0.1.0
 
 - XBPM in the side bar of VS Code, with the windows of XBPM Desktop in the colours of the VS Code theme.
 - Sign in with the browser (OAuth client `xbpm-vscode`), the refresh token in the VS Code secret storage and shared

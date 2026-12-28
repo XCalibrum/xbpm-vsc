@@ -138,6 +138,9 @@ export class VsCodeBridge extends RemoteBridge {
     const p = parts(vs, lock);
     // without a working secret storage the panel still opens, signed out
     await p.vault.reload().catch(() => null);
+    // the language follows VS Code, unless the person chose one here or in XBPM
+    const { lang, langAuto } = p.settings.get();
+    if (langAuto && lang !== systemLang(vs.language) && !new AccountFile(vs.storageDir).load()?.language) p.settings.update({ lang: systemLang(vs.language) });
     return new VsCodeBridge(vs, p);
   }
 

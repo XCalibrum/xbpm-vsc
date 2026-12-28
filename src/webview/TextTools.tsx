@@ -1,15 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { TextToolsProps } from "@desktop/renderer/src/extras";
-import { chars, CONTENT, forMessage, MAX_MESSAGE, MAX_TEXT, type Insertion, type Outcome, type SourceKind, type SourceList, type SourceText } from "../shared/editor";
+import { chars, CONTENT, forMessage, MAX_MESSAGE, MAX_TEXT, withPiece, type Insertion, type Outcome, type SourceKind, type SourceList, type SourceText } from "../shared/editor";
 import type { Text } from "../shared/texts";
 import type { PickedFile } from "@shared/bridge";
 import { editor, piecesIn, remember, takeFor, toFiles } from "./editorStore";
 import { Ico, useSay } from "./ui";
-
-/** The text with a new piece: in place of the piece put there before when nothing else was written, otherwise below. */
-export function withPiece(value: string, piece: string, last: string): string {
-  return !value.trim() || value === last ? piece : `${value.replace(/\n+$/, "")}\n\n${piece}`;
-}
 
 /** Without a piece, and without the lines left empty by it. */
 export function withoutPiece(value: string, piece: string): string {
@@ -22,20 +17,18 @@ export function TextTools({ id, value, onChange, main, attach }: TextToolsProps)
   const [list, setList] = useState<SourceList | null>(null);
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<{ text: string; kind?: SourceKind }>({ text: "" });
-  const last = useRef("");
   const max = main === "message" ? MAX_MESSAGE : MAX_TEXT;
   const count = chars(value);
 
   const put = (s: SourceText) => {
-    const piece = main === "message" ? forMessage(s) : s.text;
-    const next = withPiece(value, piece, last.current);
+    const written = (x: SourceText) => (main === "message" ? forMessage(x) : x.text);
+    const next = withPiece(value, written(s), piecesIn(value).map(written));
     const size = chars(next);
     if (size > max) {
       setProblem({ text: t("src.tooLong", { count: size, max }), ...(CONTENT.includes(s.kind) ? { kind: s.kind } : {}) });
       return;
     }
     remember(s);
-    last.current = next;
     setProblem({ text: "" });
     setOpen(false);
     onChange(next);

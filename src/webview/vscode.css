@@ -117,7 +117,7 @@ html body .src-chips.attachments { flex-direction: row; }
 .sum { padding: 8px 10px; border: 1px solid var(--sea-line); border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; }
 .sum h3 { margin: 0 0 4px; font-size: 12px; }
 .sum p { margin: 0 0 4px; }
-.run > .result { flex: 1 0 auto; max-height: 60vh; }
+.run > .result { flex: 0 0 auto; max-height: 60vh; }
 .run-part { font-size: 12.5px; }
 .run-part summary { padding: 3px 0; font-weight: 600; }
 .run-file { flex-direction: row; display: flex; align-items: center; gap: 8px; }
