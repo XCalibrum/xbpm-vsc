@@ -99,6 +99,26 @@ describe("bridge of the extension", () => {
     second.bridge.dispose();
   });
 
+  it("picks up a sign in of another window, and a renewal there changes nothing", async () => {
+    const storage = new FakeSecretStorage();
+    const xbpm = new FakeXbpm();
+    const dir = tempDir();
+    const idle = await setup(xbpm, storage, dir, SERVER);
+    const active = await setup(xbpm, storage, dir, SERVER);
+    value(await active.bridge.signIn(SERVER));
+    await new Promise((r) => setTimeout(r, 20));
+
+    await idle.bridge.storageChanged();
+    expect((await idle.bridge.getState()).account?.username).toBe("jkowalski");
+    const calls = xbpm.forms.length;
+    await idle.bridge.storageChanged();
+    await idle.bridge.storageChanged();
+    expect(xbpm.forms.length).toBe(calls);
+    expect(xbpm.reused).toBe(0);
+    idle.bridge.dispose();
+    active.bridge.dispose();
+  });
+
   it("does not send the token of one server to another", async () => {
     const { host, storage, bridge } = await setup();
     value(await bridge.signIn(SERVER));
@@ -149,6 +169,23 @@ describe("two windows", () => {
     a.dispose();
     b.dispose();
   });
+});
+
+it("opens the finished run when the notification is clicked", async () => {
+  const { host, bridge } = await setup();
+  const clicks: (() => void)[] = [];
+  host.focused = () => false;
+  host.notify = (_title, onClick) => void clicks.push(onClick);
+  const shown: string[] = [];
+  bridge.onShowRun((id) => shown.push(id));
+  value(await bridge.signIn(SERVER));
+  value(await bridge.listProcesses());
+  value(await bridge.start({ processId: "p1", text: "x", values: {}, canPaste: false }));
+  await vi.waitFor(() => expect(clicks).toHaveLength(1), { timeout: 5_000 });
+  clicks[0]!();
+  expect(host.screens).toEqual([""]);
+  expect(shown).toEqual(["run1"]);
+  bridge.dispose();
 });
 
 it("keeps settings and history in the folder of the extension", async () => {

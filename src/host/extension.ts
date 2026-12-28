@@ -53,12 +53,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     focused: () => vscode.window.state.focused && surfaces.visible,
     copy: (text) => vscode.env.clipboard.writeText(text),
     pickFiles,
-    notify: (title) => {
+    notify: (title, onClick) => {
       const show = translate(lang(), "vsc.show");
       void vscode.window.showInformationMessage(`XBPM: ${title}`, show).then((picked) => {
         if (picked !== show) return;
         if (!surfaces.reveal()) void open();
-        surfaces.go("");
+        onClick();
       });
     },
   };

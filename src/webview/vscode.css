@@ -24,7 +24,7 @@ html body[class][data-view="settings"] {
 }
 html body[class][data-surface="editor"] .panel,
 html body[class][data-surface="editor"][data-view] { --sea: var(--vscode-editor-background); --sea-deep: var(--vscode-editor-background); }
-html body[class][data-view="tasks"], html body[class][data-view="chat"] { background: var(--sea-deep); }
+html body[class][data-view="tasks"], html body[class][data-view="chat"], html body[class][data-view="settings"] { background: var(--sea-deep); }
 
 /* the panel fills the view: nothing to drag or resize */
 html body .panel { border: 0; border-radius: 0; background: var(--sea-deep); max-width: 760px; margin: 0 auto; height: 100%; }

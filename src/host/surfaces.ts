@@ -34,6 +34,7 @@ export class Surfaces {
       bridge.onState((payload) => this.send({ type: "event", name: "state", payload })),
       bridge.onChatEvent((payload) => this.send({ type: "event", name: "chat", payload })),
       bridge.onShowTask((payload) => this.send({ type: "event", name: "showTask", payload })),
+      bridge.onShowRun((payload) => this.send({ type: "event", name: "showRun", payload })),
     ];
   }
 

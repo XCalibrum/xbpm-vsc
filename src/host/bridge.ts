@@ -28,7 +28,7 @@ export interface VsHost {
   focused(): boolean;
   copy(text: string): PromiseLike<void>;
   pickFiles(): Promise<PickableFile[]>;
-  notify(title: string): void;
+  notify(title: string, onClick: () => void): void;
 }
 
 interface Parts {
@@ -62,7 +62,7 @@ function bridgeHost(vs: VsHost, p: Parts): BridgeHost {
     hasFocus: () => vs.focused(),
     copy: async (text) => void (await vs.copy(text)),
     pickFiles: () => vs.pickFiles(),
-    notify: (title) => vs.notify(title),
+    notify: (title, _body, onClick) => vs.notify(title, onClick),
   };
 }
 
@@ -71,6 +71,7 @@ export class VsCodeBridge extends RemoteBridge {
   readonly platform = "vscode";
   private abort: AbortController | null = null;
   private booted = false;
+  private readonly runCbs = new Set<(runId: string) => void>();
 
   private constructor(
     private readonly vs: VsHost,
@@ -90,6 +91,16 @@ export class VsCodeBridge extends RemoteBridge {
     const p = parts(vs, lock);
     await p.vault.reload();
     return new VsCodeBridge(vs, p);
+  }
+
+  onShowRun = (cb: (runId: string) => void): (() => void) => {
+    this.runCbs.add(cb);
+    return () => void this.runCbs.delete(cb);
+  };
+
+  protected override showRun(runId: string): void {
+    this.vs.go("");
+    this.runCbs.forEach((cb) => cb(runId));
   }
 
   protected serverAddress(): string | null {
@@ -115,13 +126,16 @@ export class VsCodeBridge extends RemoteBridge {
 
   /** Another window signed in or out, or renewed the token. */
   async storageChanged(): Promise<void> {
-    const had = this.account !== null;
+    // the sign in of this window writes the token itself
+    if (this.signing) return;
+    const hadToken = this.hasToken();
     const token = await this.p.vault.reload();
-    if (!token && had) {
+    if (!token && this.account) {
       this.forgetSession();
       this.remember(null);
       this.broadcast();
-    } else if (token && !had) {
+    } else if (token && !hadToken && !this.account) {
+      // only a sign in counts: reacting to every renewal would make two windows renew in turns without an end
       this.forgetSession();
       await this.refreshAccount();
       if (this.booted) this.watchTasks();

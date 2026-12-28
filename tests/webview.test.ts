@@ -38,6 +38,7 @@ describe("messages of the webview", () => {
       onState: (cb: (s: unknown) => void) => ((emit = cb), () => undefined),
       onChatEvent: () => () => undefined,
       onShowTask: () => () => undefined,
+      onShowRun: () => () => undefined,
       getTask: async (id: string) => ({ ok: true, value: id }),
       openSettings: () => surfaces.go("settings"),
     } as unknown as XbpmBridge;
