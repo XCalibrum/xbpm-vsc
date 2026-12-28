@@ -62,6 +62,46 @@
         "title": "%command.openInEditor%",
         "category": "XBPM",
         "icon": "$(link-external)"
+      },
+      {
+        "command": "xbpm.send",
+        "title": "%command.send%",
+        "category": "XBPM"
+      },
+      {
+        "command": "xbpm.sendSelection",
+        "title": "%command.sendSelection%",
+        "category": "XBPM"
+      },
+      {
+        "command": "xbpm.sendMethod",
+        "title": "%command.sendMethod%",
+        "category": "XBPM"
+      },
+      {
+        "command": "xbpm.sendClass",
+        "title": "%command.sendClass%",
+        "category": "XBPM"
+      },
+      {
+        "command": "xbpm.sendFile",
+        "title": "%command.sendFile%",
+        "category": "XBPM"
+      },
+      {
+        "command": "xbpm.sendPath",
+        "title": "%command.sendPath%",
+        "category": "XBPM"
+      },
+      {
+        "command": "xbpm.sendTabs",
+        "title": "%command.sendTabs%",
+        "category": "XBPM"
+      },
+      {
+        "command": "xbpm.attach",
+        "title": "%command.attach%",
+        "category": "XBPM"
       }
     ],
     "menus": {
@@ -70,6 +110,68 @@
           "command": "xbpm.openInEditor",
           "when": "view == xbpm.panel",
           "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "xbpm.menu",
+          "group": "1_xbpm@1",
+          "when": "!inOutput"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "submenu": "xbpm.files",
+          "group": "6_xbpm@1",
+          "when": "resourceScheme != xbpm-result"
+        }
+      ],
+      "explorer/context": [
+        {
+          "submenu": "xbpm.files",
+          "group": "6_xbpm@1",
+          "when": "!explorerResourceIsFolder"
+        }
+      ],
+      "xbpm.menu": [
+        {
+          "command": "xbpm.sendSelection",
+          "when": "editorHasSelection",
+          "group": "1_text@1"
+        },
+        {
+          "command": "xbpm.sendMethod",
+          "group": "1_text@2"
+        },
+        {
+          "command": "xbpm.sendClass",
+          "group": "1_text@3"
+        },
+        {
+          "command": "xbpm.sendFile",
+          "group": "1_text@4"
+        },
+        {
+          "command": "xbpm.attach",
+          "group": "2_file@1"
+        },
+        {
+          "command": "xbpm.sendPath",
+          "group": "2_file@2"
+        }
+      ],
+      "xbpm.files": [
+        {
+          "command": "xbpm.sendFile",
+          "group": "1_text@1"
+        },
+        {
+          "command": "xbpm.attach",
+          "group": "2_file@1"
+        },
+        {
+          "command": "xbpm.sendPath",
+          "group": "2_file@2"
         }
       ]
     },
@@ -103,7 +205,25 @@
           "markdownDescription": "%config.openIn%"
         }
       }
-    }
+    },
+    "submenus": [
+      {
+        "id": "xbpm.menu",
+        "label": "XBPM"
+      },
+      {
+        "id": "xbpm.files",
+        "label": "XBPM"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "xbpm.send",
+        "key": "ctrl+k x",
+        "mac": "cmd+k x",
+        "when": "editorTextFocus"
+      }
+    ]
   },
   "scripts": {
     "build": "node scripts/build.mjs",

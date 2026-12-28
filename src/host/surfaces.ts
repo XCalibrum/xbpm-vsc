@@ -1,5 +1,5 @@
 import type { FromHost } from "./protocol";
-import { dispatch } from "./dispatch";
+import { dispatch, type Services } from "./dispatch";
 import type { XbpmBridge } from "@shared/bridge";
 
 /** One place the windows are drawn in (the side bar view, an editor tab). */
@@ -38,14 +38,25 @@ export class Surfaces {
     ];
   }
 
-  async receive(bridge: XbpmBridge, from: Surface, raw: unknown): Promise<void> {
+  async receive(services: Promise<Services> | Services, from: Surface, raw: unknown): Promise<void> {
     this.last = from;
-    const answer = await dispatch(bridge, raw);
+    const answer = await dispatch(await services, raw);
     if (answer) from.post(answer);
   }
 
   go(hash: string): void {
-    this.last?.post({ type: "event", name: "go", payload: hash });
+    this.current?.post({ type: "event", name: "go", payload: hash });
+  }
+
+  /** The surface to talk to: the one used last when it can be seen, otherwise any that can. */
+  private get current(): Surface | null {
+    if (this.last?.visible()) return this.last;
+    return [...this.all].find((s) => s.visible()) ?? this.last;
+  }
+
+  /** Tells the page that a text, files or a form wait for it. The page takes them itself, also when it opens later. */
+  nudge(name: "insert" | "form"): void {
+    this.current?.post({ type: "event", name, payload: null });
   }
 
   get visible(): boolean {
@@ -54,7 +65,8 @@ export class Surfaces {
 
   /** Brings the last used surface to the front. False when there is none. */
   reveal(): boolean {
-    this.last?.reveal();
-    return this.last !== null;
+    const surface = this.current;
+    surface?.reveal();
+    return surface !== null;
   }
 }

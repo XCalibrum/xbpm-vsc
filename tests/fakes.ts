@@ -28,6 +28,11 @@ export class FakeXbpm {
   reused = 0;
   revoked: string[] = [];
   started: unknown[] = [];
+  /** Names of the files that reached XBPM. */
+  uploaded: string[] = [];
+  features: Record<string, boolean> = { tasks: false, files: false };
+  tasks: unknown[] = [];
+  run: Record<string, unknown> = { status: "succeeded", result: "Krótko i na temat.", artifacts: [] };
   forms: URLSearchParams[] = [];
   /** Lifetime of an access token in seconds: under a minute means every call renews. */
   expiresIn = 900;
@@ -60,16 +65,22 @@ export class FakeXbpm {
       this.revoked.push(new URLSearchParams(String(init?.body)).get("token") ?? "");
       return json({});
     }
-    if (path === "/api/ext/v1/me") return json({ username: "jkowalski", display_name: "Jan Kowalski", features: { tasks: false, files: false }, language: "pl" });
+    if (path === "/api/ext/v1/me") return json({ username: "jkowalski", display_name: "Jan Kowalski", features: this.features, language: "pl" });
     if (path === "/api/ext/v1/processes") return json({ items: [PROCESS] });
-    if (path === "/api/ext/v1/tasks") return json({ items: [] });
+    if (path === "/api/ext/v1/tasks") return json({ items: this.tasks });
+    if (path === "/api/ext/v1/files") {
+      const file = (init?.body as FormData).get("file") as File;
+      this.uploaded.push(file.name);
+      return json({ id: `f${this.uploaded.length}`, name: file.name, content_type: file.type, size: file.size }, 201);
+    }
+    if (path === "/api/ext/v1/runs/run1/artifacts/a1") return new Response("tre\u015b\u0107");
     if (path === "/api/ext/v1/tasks/stream") return json({}, 404);
     const brief = { id: "run1", process_id: "p1", name: "Streszczenie", status: "running", summary: null, waiting_for_human: false, error: null, created_at: "", finished_at: null, url: `${SERVER}/runs/run1` };
     if (path === "/api/ext/v1/runs") {
       this.started.push(JSON.parse(String(init?.body)));
       return json(brief, 201);
     }
-    if (path === "/api/ext/v1/runs/run1") return json({ ...brief, status: "succeeded", result: "Krótko i na temat.", artifacts: [] });
+    if (path === "/api/ext/v1/runs/run1") return json({ ...brief, ...this.run });
     return json({ error: { code: "not_found" } }, 404);
   };
 }
@@ -105,6 +116,9 @@ export interface FakeHost extends VsHost {
   notified: string[];
   clipboard: string;
   address: string;
+  /** Questions asked, and what the person answers. */
+  asked: string[];
+  agree: boolean;
 }
 
 /** VS Code for the bridge. The "browser" agrees at once and comes back to the loopback address. */
@@ -120,6 +134,12 @@ export function fakeHost(xbpm: FakeXbpm, secrets: Secrets, storageDir: string, a
     notified: [],
     clipboard: "",
     address,
+    asked: [],
+    agree: true,
+    confirm: async (message) => {
+      host.asked.push(message);
+      return host.agree;
+    },
     server: () => host.address,
     setServer: async (server) => void (host.address = server),
     openExternal: (url) => {

@@ -1,10 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { AppError } from "@desktop/main/errors";
 import { login } from "@desktop/main/oauth";
 import { discover, type Metadata } from "@desktop/main/oauthCore";
 import { RemoteBridge, fail, ok, type BridgeHost, type PickableFile } from "@desktop/main/remoteBridge";
 import { normalizeServer, serverCandidates } from "@desktop/main/server";
 import { systemLang } from "@shared/i18n";
-import type { Account, Lang, OpenTask, Result } from "@shared/types";
+import { MAX_ATTACHMENT_BYTES, type Account, type AttachmentRef, type Lang, type OpenTask, type Result } from "@shared/types";
+import type { UploadRequest } from "@shared/bridge";
+import { chars, MAX_MESSAGE, MAX_TEXT, type RunInfo } from "../shared/editor";
+import { say } from "../shared/texts";
+import { Consent, digest } from "./consent";
 import { AccountFile, SharedHistory, SharedSettings } from "./files";
 import { SharedToken, type Secrets, type SharedTokenOptions } from "./tokenStore";
 
@@ -29,7 +34,21 @@ export interface VsHost {
   copy(text: string): PromiseLike<void>;
   pickFiles(): Promise<PickableFile[]>;
   notify(title: string, onClick: () => void): void;
+  /** A modal question. */
+  confirm(message: string, yes: string): Promise<boolean>;
 }
+
+/** A file added in the panel. It stays on this computer until the person sends it. */
+interface Staged {
+  name: string;
+  type: string;
+  data: Uint8Array | null;
+  digest: string;
+  /** Id in XBPM, once sent (a run that did not start may be tried again). */
+  sent?: string;
+}
+
+const MAX_STAGED = 30;
 
 interface Parts {
   settings: SharedSettings;
@@ -72,6 +91,10 @@ export class VsCodeBridge extends RemoteBridge {
   private abort: AbortController | null = null;
   private booted = false;
   private readonly runCbs = new Set<(runId: string) => void>();
+  private readonly staged = new Map<string, Staged>();
+  readonly consent: Consent;
+  /** A run started with these texts and attachments (digests). */
+  onStarted: (runId: string, texts: string[], files: string[]) => void = () => undefined;
 
   private constructor(
     private readonly vs: VsHost,
@@ -84,14 +107,91 @@ export class VsCodeBridge extends RemoteBridge {
       if (this.hasToken()) await this.ensureClient().catch(() => undefined);
       await this.p.vault.exclusive(signOut);
     };
+    this.consent = new Consent({ confirm: vs.confirm, say: () => say(this.lang()), server: () => this.p.address.server ?? "" });
+    const { start, sendChat } = this;
+    this.start = (req) =>
+      this.guarded([req.text, ...Object.values(req.values).filter((v): v is string => typeof v === "string")], MAX_TEXT, req.files ?? [], async (texts, files) => {
+        const r = await start({ ...req, files: await this.sendFiles(files) });
+        if (r.ok) this.onStarted(r.value.id, texts, files.map((id) => this.staged.get(id)?.digest ?? ""));
+        return r;
+      });
+    this.sendChat = (id, text, ids) => this.guarded([text], MAX_MESSAGE, ids, async (_texts, files) => sendChat(id, text, await this.sendFiles(files)));
   }
 
   /** The token has to be read before the shared part asks for it. */
   static async create(vs: VsHost, lock?: SharedTokenOptions): Promise<VsCodeBridge> {
     const p = parts(vs, lock);
-    await p.vault.reload();
+    // without a working secret storage the panel still opens, signed out
+    await p.vault.reload().catch(() => null);
     return new VsCodeBridge(vs, p);
   }
+
+  lang(): Lang {
+    return this.p.settings.get().lang;
+  }
+
+  /** The last check before anything goes out: nothing too long, no key without a yes. */
+  private async guarded<T>(texts: string[], max: number, files: string[], send: (texts: string[], files: string[]) => Promise<Result<T>>): Promise<Result<T>> {
+    const t = say(this.lang());
+    try {
+      const long = texts.map(chars).find((n) => n > max);
+      if (long) throw new AppError("server.message", { message: t("src.tooLong", { count: long, max }) });
+      for (const text of texts) if (!(await this.consent.text(text))) throw new AppError("server.message", { message: t("secret.refused") });
+      const r = await send(texts, files);
+      if (r.ok) files.forEach((id) => this.staged.delete(id));
+      return r;
+    } catch (err) {
+      return fail(err);
+    }
+  }
+
+  /** Desktop sends a file as soon as it is added. Here it waits for the start, so nothing goes out by itself. */
+  override upload = async (file: UploadRequest): Promise<Result<AttachmentRef>> => {
+    try {
+      const name = typeof file?.name === "string" ? file.name.slice(0, 200) : "";
+      const data = file?.data instanceof Uint8Array ? file.data : null;
+      if (!name || !data?.length) throw new AppError("fileEmpty");
+      if (data.length > MAX_ATTACHMENT_BYTES) throw new AppError("fileTooBig", { max: String(MAX_ATTACHMENT_BYTES / 1024 / 1024) });
+      if (!this.features().files) throw new AppError("filesOff");
+      if (!(await this.consent.file(name, data))) throw new AppError("server.message", { message: say(this.lang())("secret.refused") });
+      const id = `local-${randomUUID()}`;
+      const type = typeof file.type === "string" ? file.type.slice(0, 100) : "";
+      this.staged.set(id, { name, type, data, digest: digest(data) });
+      // the page does not tell which files were removed: the oldest ones lose their content, their names stay
+      const held = [...this.staged.values()].filter((f) => f.data);
+      if (held.length > MAX_STAGED) held[0]!.data = null;
+      return ok({ id, name, content_type: type, size: data.length });
+    } catch (err) {
+      return fail(err);
+    }
+  };
+
+  private async sendFiles(ids: string[]): Promise<string[]> {
+    const out: string[] = [];
+    for (const id of ids) {
+      const f = this.staged.get(id);
+      if (f && !f.sent) {
+        if (!f.data) throw new AppError("server.message", { message: say(this.lang())("file.gone", { name: f.name }) });
+        f.sent = (await (await this.ensureClient()).upload({ name: f.name, type: f.type, data: f.data })).id;
+      }
+      if (!f?.sent) throw new AppError("fileEmpty");
+      out.push(f.sent);
+    }
+    return out;
+  }
+
+  // --- a run with its steps and files ---------------------------------------------------------------------
+
+  runInfo = async (runId: string): Promise<Result<RunInfo>> => {
+    try {
+      const run = await (await this.ensureClient()).run(runId);
+      return ok({ status: run.status, steps: run.steps ?? null, artifacts: run.artifacts ?? [] });
+    } catch (err) {
+      return fail(err);
+    }
+  };
+
+  runFile = async (runId: string, artifactId: string): Promise<Uint8Array> => (await this.ensureClient()).runFile(runId, artifactId);
 
   onShowRun = (cb: (runId: string) => void): (() => void) => {
     this.runCbs.add(cb);

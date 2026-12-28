@@ -1,10 +1,16 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import * as vscode from "vscode";
 import type { PickableFile } from "@desktop/main/remoteBridge";
 import { systemLang, translate } from "@shared/i18n";
+import type { Lang } from "@shared/types";
+import { chars, MAX_TEXT, type Insertion } from "../shared/editor";
+import { say } from "../shared/texts";
 import { VsCodeBridge, type VsHost } from "./bridge";
+import type { Services } from "./dispatch";
+import { EditorService, tooLong } from "./editorService";
 import { html } from "./html";
 import { Surfaces, type Surface } from "./surfaces";
+import { VsCodeEditor } from "./vscodeEditor";
 
 const VIEW = "xbpm.panel";
 
@@ -33,10 +39,15 @@ function openExternal(url: string): Thenable<boolean> {
   return vscode.env.openExternal(vscode.Uri.parse(url.replace(/\+/g, "%20"), true));
 }
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+/**
+ * Everything VS Code asks for is registered before the first wait. The view may be on screen before the extension
+ * starts, and a slow secret storage must not leave it empty: the page is drawn at once and its questions wait.
+ */
+export function activate(context: vscode.ExtensionContext): void {
   const surfaces = new Surfaces();
   const config = () => vscode.workspace.getConfiguration("xbpm");
-  const lang = () => systemLang(vscode.env.language);
+  let bridge: VsCodeBridge | null = null;
+  const lang = (): Lang => bridge?.lang() ?? systemLang(vscode.env.language);
   let panel: vscode.WebviewPanel | null = null;
 
   const vs: VsHost = {
@@ -53,6 +64,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     focused: () => vscode.window.state.focused && surfaces.visible,
     copy: (text) => vscode.env.clipboard.writeText(text),
     pickFiles,
+    confirm: async (message, yes) => (await vscode.window.showWarningMessage(message, { modal: true }, yes)) === yes,
     notify: (title, onClick) => {
       const show = translate(lang(), "vsc.show");
       void vscode.window.showInformationMessage(`XBPM: ${title}`, show).then((picked) => {
@@ -63,15 +75,23 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
   };
 
-  const bridge = await VsCodeBridge.create(vs);
-  surfaces.follow(bridge);
+  const documents = new VsCodeEditor(lang);
+  const start = async (): Promise<Services & { bridge: VsCodeBridge; editor: EditorService }> => {
+    const made = await VsCodeBridge.create(vs);
+    const editor = new EditorService(documents, made, made.consent, lang);
+    made.onStarted = (runId, texts, files) => editor.started(runId, texts, files);
+    bridge = made;
+    surfaces.follow(made);
+    return { bridge: made, editor };
+  };
+  const services = start();
 
   const dist = vscode.Uri.joinPath(context.extensionUri, "dist");
   const attach = (webview: vscode.Webview, surface: Omit<Surface, "post">, kind: "sidebar" | "editor"): (() => void) => {
     webview.options = { enableScripts: true, localResourceRoots: [dist] };
     const own: Surface = { ...surface, post: (message) => void webview.postMessage(message) };
     const remove = surfaces.add(own);
-    const listening = webview.onDidReceiveMessage((raw) => void surfaces.receive(bridge, own, raw));
+    const listening = webview.onDidReceiveMessage((raw) => void surfaces.receive(services, own, raw));
     webview.html = html({
       source: webview.cspSource,
       script: webview.asWebviewUri(vscode.Uri.joinPath(dist, "webview.js")).toString(),
@@ -80,7 +100,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       surface: kind,
       lang: lang(),
     });
-    bridge.boot();
+    void services.then((s) => s.bridge.boot());
     return () => {
       listening.dispose();
       remove();
@@ -115,19 +135,83 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     else openPanel(column);
   }
 
+  /** Shows the panel and hands it something to take. */
+  async function hand(what: "insert" | "form"): Promise<void> {
+    if (surfaces.visible) surfaces.reveal();
+    else await open();
+    surfaces.nudge(what);
+  }
+
+  async function insert(value: Insertion): Promise<void> {
+    (await services).editor.send(value);
+    await hand("insert");
+  }
+
+  const refuse = (message: string) => void (message && vscode.window.showWarningMessage(`XBPM: ${message}`));
+
+  /** Puts a text of the editor in the field in use. The first kind that is there wins. */
+  async function sendText(kinds: string[], uri?: vscode.Uri): Promise<void> {
+    const { editor } = await services;
+    const doc = uri ? await documents.docAt(uri.toString()) : documents.current();
+    if (!doc) return refuse(uri ? say(lang())("src.unreadable", { name: vscode.workspace.asRelativePath(uri) }) : say(lang())("src.noEditor"));
+    let last = "";
+    for (const kind of kinds) {
+      const taken = await editor.take(kind, doc);
+      if (!taken.ok) {
+        last = taken.message;
+        if (!last) return; // the person said no
+        continue;
+      }
+      if (!tooLong(taken.value.text)) return insert({ source: taken.value });
+      const t = say(lang());
+      const yes = t("src.asFile");
+      const long = t("src.tooLong", { count: chars(taken.value.text), max: MAX_TEXT });
+      if ((await vscode.window.showWarningMessage(`XBPM: ${long}`, yes)) !== yes) return;
+      const file = await editor.takeFile(kind, doc);
+      return file.ok ? insert({ files: file.value }) : refuse(file.message);
+    }
+    refuse(last);
+  }
+
+  /** Files of the explorer, of a tab, or the file of the editor. */
+  async function sendFiles(uri?: vscode.Uri, all?: vscode.Uri[]): Promise<void> {
+    const { editor } = await services;
+    const chosen = Array.isArray(all) && all.length ? all : uri ? [uri] : [];
+    const uris = chosen.filter((u) => u instanceof vscode.Uri).map((u) => u.toString());
+    const now = documents.current();
+    const files = await editor.takeFiles(uris.length ? uris : now ? [now.uri] : []);
+    return files.ok ? insert({ files: files.value }) : refuse(files.message);
+  }
+
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
   status.text = "XBPM";
   status.command = "xbpm.open";
   status.name = "XBPM";
   status.show();
 
+  const command = (id: string, run: (...args: never[]) => unknown) => vscode.commands.registerCommand(id, run);
+  const only = (uri: unknown) => (uri instanceof vscode.Uri ? uri : undefined);
+
   context.subscriptions.push(
     status,
-    { dispose: () => bridge.dispose() },
-    vscode.commands.registerCommand("xbpm.open", open),
-    vscode.commands.registerCommand("xbpm.openInEditor", () => {
-      openPanel(COLUMNS[config().get<string>("openIn", "sidebar")] ?? vscode.ViewColumn.Active);
+    documents,
+    { dispose: () => bridge?.dispose() },
+    command("xbpm.open", open),
+    command("xbpm.openInEditor", () => openPanel(COLUMNS[config().get<string>("openIn", "sidebar")] ?? vscode.ViewColumn.Active)),
+    command("xbpm.send", () => sendText(["selection", "method", "class"])),
+    command("xbpm.sendSelection", () => sendText(["selection"])),
+    command("xbpm.sendMethod", () => sendText(["method"])),
+    command("xbpm.sendClass", () => sendText(["class"])),
+    command("xbpm.sendFile", (uri: unknown) => sendText(["file"], only(uri))),
+    command("xbpm.sendPath", (uri: unknown) => {
+      const from = only(uri);
+      if (!from) return sendText(["path"]);
+      // a picture or a folder has a path too, so the file is not opened
+      const path = vscode.workspace.asRelativePath(from);
+      return insert({ source: { id: randomUUID(), kind: "path", text: path, path, detail: path, language: "", lines: null } });
     }),
+    command("xbpm.sendTabs", () => sendText(["tabs"])),
+    command("xbpm.attach", (uri: unknown, all: unknown) => sendFiles(only(uri), all as vscode.Uri[])),
     vscode.window.registerWebviewViewProvider(
       VIEW,
       {
@@ -139,10 +223,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       { webviewOptions: { retainContextWhenHidden: true } },
     ),
     context.secrets.onDidChange((e) => {
-      if (e.key.startsWith("xbpm.token:")) void bridge.storageChanged();
+      if (e.key.startsWith("xbpm.token:")) void bridge?.storageChanged();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("xbpm.server")) void bridge.serverChanged();
+      if (e.affectsConfiguration("xbpm.server")) void bridge?.serverChanged();
     }),
   );
 }

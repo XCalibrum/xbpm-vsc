@@ -1,6 +1,8 @@
+import type { EditorApi } from "../shared/editor";
+
 /**
- * Messages between the webview and the extension host. The webview asks for calls of `XbpmBridge` by name, the host
- * answers only the names listed here, each with its arguments checked.
+ * Messages between the webview and the extension host. The webview asks for calls of `XbpmBridge` and `EditorApi` by
+ * name, the host answers only the names listed here, each with its arguments checked.
  */
 
 type Kind = "string" | "string?" | "number" | "object" | "strings";
@@ -59,10 +61,33 @@ export const METHODS = {
   pilotActivity: ["string", "string"],
 } as const satisfies Record<string, readonly Kind[]>;
 
-export type Method = keyof typeof METHODS;
+/** Calls answered by the editor service. */
+export const EDITOR = {
+  editorSources: [],
+  readSource: ["string"],
+  attachSource: ["string"],
+  attachTab: ["string"],
+  takeInsertion: [],
+  takeOpening: [],
+  runInfo: ["string"],
+  saveRunFile: ["string", "string"],
+  resultTarget: ["string", "string"],
+  openResult: ["string", "string"],
+  compareResult: ["string", "string"],
+  insertResult: ["string", "string"],
+} as const satisfies Record<keyof EditorApi, readonly Kind[]>;
+
+export type BridgeMethod = keyof typeof METHODS;
+export type EditorMethod = keyof typeof EDITOR;
+export type Method = BridgeMethod | EditorMethod;
+
+const ALL: Record<Method, readonly Kind[]> = { ...METHODS, ...EDITOR };
+const has = (list: object, name: string) => Object.prototype.hasOwnProperty.call(list, name);
+
+export const isEditorMethod = (name: Method): name is EditorMethod => has(EDITOR, name);
 
 /** Calls that return nothing at once: the webview does not wait for them. */
-export const ONE_WAY = ["openPanel", "tryPanel", "closePanel", "openSettings", "bubbleClick", "openTasks", "closeTasks", "openChat", "watchChat"] as const satisfies readonly Method[];
+export const ONE_WAY = ["openPanel", "tryPanel", "closePanel", "openSettings", "bubbleClick", "openTasks", "closeTasks", "openChat", "watchChat"] as const satisfies readonly BridgeMethod[];
 
 export interface Call {
   type: "call";
@@ -74,7 +99,7 @@ export interface Call {
 export type FromHost =
   | { type: "result"; id: number; value?: unknown }
   | { type: "failure"; id: number; message: string }
-  | { type: "event"; name: "state" | "chat" | "showTask" | "showRun" | "go"; payload: unknown };
+  | { type: "event"; name: "state" | "chat" | "showTask" | "showRun" | "go" | "insert" | "form"; payload: unknown };
 
 function fits(kind: Kind, value: unknown): boolean {
   switch (kind) {
@@ -95,8 +120,8 @@ function fits(kind: Kind, value: unknown): boolean {
 export function parseCall(raw: unknown): Call | null {
   const m = raw as Partial<Call> | null;
   if (!m || m.type !== "call" || typeof m.id !== "number" || typeof m.method !== "string" || !Array.isArray(m.args)) return null;
-  if (!Object.prototype.hasOwnProperty.call(METHODS, m.method)) return null;
-  const kinds: readonly Kind[] = METHODS[m.method as Method];
+  if (!has(ALL, m.method)) return null;
+  const kinds: readonly Kind[] = ALL[m.method as Method];
   if (m.args.length > kinds.length || !kinds.every((k, i) => fits(k, m.args![i]))) return null;
   return { type: "call", id: m.id, method: m.method as Method, args: kinds.map((_, i) => m.args![i] ?? undefined) };
 }

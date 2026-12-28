@@ -9,6 +9,7 @@ import { html } from "../src/host/html";
 import { withFileLock } from "../src/host/lock";
 import { parseCall, type FromHost } from "../src/host/protocol";
 import { Surfaces, type Surface } from "../src/host/surfaces";
+import type { EditorApi } from "../src/shared/editor";
 import { tempDir } from "./fakes";
 
 const call = (method: string, ...args: unknown[]) => ({ type: "call", id: 1, method, args });
@@ -27,7 +28,7 @@ describe("messages of the webview", () => {
 
   it("passes on only the settings the windows may change here", async () => {
     const saveSettings = vi.fn(async () => ({ ok: true }));
-    await dispatch({ saveSettings } as unknown as XbpmBridge, call("saveSettings", { lang: "en", server: "https://evil.example.com", autostart: true }));
+    await dispatch({ bridge: { saveSettings } as unknown as XbpmBridge, editor: {} as EditorApi }, call("saveSettings", { lang: "en", server: "https://evil.example.com", autostart: true }));
     expect(saveSettings).toHaveBeenCalledWith({ lang: "en" });
   });
 
@@ -42,13 +43,14 @@ describe("messages of the webview", () => {
       getTask: async (id: string) => ({ ok: true, value: id }),
       openSettings: () => surfaces.go("settings"),
     } as unknown as XbpmBridge;
+    const editor = { readSource: async (kind: string) => ({ ok: false, message: kind }) } as unknown as EditorApi;
     surfaces.follow(bridge);
 
     let deliver: (m: FromHost) => void = () => undefined;
     const surface: Surface = { post: (m) => deliver(structuredClone(m)), visible: () => true, reveal: () => undefined };
     surfaces.add(surface);
     const client = createClient({
-      postMessage: (m) => void surfaces.receive(bridge, surface, structuredClone(m)),
+      postMessage: (m) => void surfaces.receive({ bridge, editor }, surface, structuredClone(m)),
       listen: (cb) => (deliver = cb),
     });
     const states: unknown[] = [];
@@ -57,6 +59,7 @@ describe("messages of the webview", () => {
     client.onGo((hash) => screens.push(hash));
 
     expect(await client.bridge.getTask("t9")).toEqual({ ok: true, value: "t9" });
+    expect(await client.editor.readSource("file")).toEqual({ ok: false, message: "file" });
     client.bridge.openSettings();
     emit({ version: "0.1.0" });
     await vi.waitFor(() => expect(screens).toEqual(["settings"]));

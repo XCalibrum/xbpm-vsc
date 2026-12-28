@@ -92,3 +92,45 @@ html body[data-view="tasks"] #root, html body[data-view="chat"] #root { height: 
   cursor: pointer;
 }
 [hidden] { display: none !important; }
+.vsc-loading { display: flex; justify-content: center; padding: 40px 0; margin: 0; }
+
+/* text taken from the editor */
+.src { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.src-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+html body .src-open { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px !important; font-size: 12px; }
+.src .ico { width: 14px; height: 14px; }
+.src-menu { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--sea-line); border-radius: 8px; max-height: 340px; overflow-y: auto; }
+.src ul, .sum ul, .run-part ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.src-menu p { margin: 0; }
+.src-menu li { display: flex; align-items: center; gap: 4px; }
+.src-menu .run-link { flex: 1; min-width: 0; flex-direction: row; align-items: center; padding: 5px 9px; }
+.src-menu .icon, .run-file .icon { flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--foam-muted); cursor: pointer; }
+.src-menu .icon:hover, .run-file .icon:hover { background: var(--vscode-list-hoverBackground); color: var(--foam); }
+.src-menu summary, .run-part summary, .step summary { cursor: pointer; }
+.src-menu details ul { padding-top: 4px; }
+.src-file { overflow-wrap: anywhere; font-size: 12px; }
+html body .src-chips.attachments { flex-direction: row; }
+.src-chips .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* what goes out, and what came back */
+.sum { padding: 8px 10px; border: 1px solid var(--sea-line); border-radius: 8px; font-size: 12px; overflow-wrap: anywhere; }
+.sum h3 { margin: 0 0 4px; font-size: 12px; }
+.sum p { margin: 0 0 4px; }
+.run > .result { flex: 1 0 auto; max-height: 60vh; }
+.run-part { font-size: 12.5px; }
+.run-part summary { padding: 3px 0; font-weight: 600; }
+.run-file { flex-direction: row; display: flex; align-items: center; gap: 8px; }
+.run-file .name { overflow-wrap: anywhere; }
+.run-file .ico { width: 15px; height: 15px; }
+.step, .step summary { overflow-wrap: anywhere; }
+.step summary { font-weight: 400; }
+.step .dot { display: inline-block; }
+.step-text { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--vscode-editorWidget-background); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; }
+.run-note { flex-basis: 100%; order: 9; }
+
+/* the side bar is narrow: the buttons of the header and of a result stay in one row */
+html body .panel header { gap: 4px; }
+html body .panel header .icon { width: 28px; height: 28px; flex: none; }
+html body .panel .actions { gap: 6px; }
+html body .panel .icon-btn { width: 32px; height: 32px; border-radius: 8px; }
+html body #f-text { font-family: var(--vscode-editor-font-family); font-size: 12px; resize: vertical; }

@@ -1,5 +1,7 @@
 import type { XbpmBridge } from "@shared/bridge";
-import { METHODS, ONE_WAY, type Call, type FromHost, type Method } from "../host/protocol";
+import type { Capture } from "@shared/types";
+import { EDITOR, METHODS, ONE_WAY, type Call, type FromHost, type Method } from "../host/protocol";
+import type { EditorApi, Opening } from "../shared/editor";
 
 /** `window.xbpm` of the webview: every call becomes a message to the extension host. */
 
@@ -13,11 +15,14 @@ type Events = Extract<FromHost, { type: "event" }>["name"];
 
 export interface Client {
   bridge: XbpmBridge;
+  editor: EditorApi;
+  /** A command of VS Code left a text or files to take with `takeInsertion`. */
+  onInsert(cb: () => void): () => void;
   /** The host asks for another screen (`tasks`, `settings`, `chat?agent=…`, empty for the panel). */
   onGo(cb: (hash: string) => void): () => void;
 }
 
-export function createClient(port: Port): Client {
+export function createClient(port: Port, asCapture: (o: Opening) => Capture = () => ({ text: "", fromSelection: false })): Client {
   const waiting = new Map<number, { resolve(v: unknown): void; reject(e: Error): void }>();
   const listeners = new Map<Events, Set<(payload: never) => void>>();
   let serial = 0;
@@ -43,7 +48,7 @@ export function createClient(port: Port): Client {
 
   const oneWay = new Set<Method>(ONE_WAY);
   const calls = Object.fromEntries(
-    (Object.keys(METHODS) as Method[]).map((method) => [
+    ([...Object.keys(METHODS), ...Object.keys(EDITOR)] as Method[]).map((method) => [
       method,
       (...args: unknown[]) => {
         const id = ++serial;
@@ -57,6 +62,7 @@ export function createClient(port: Port): Client {
     ]),
   );
 
+  const editor = calls as unknown as EditorApi;
   const bridge = {
     ...calls,
     platform: "vscode",
@@ -64,8 +70,12 @@ export function createClient(port: Port): Client {
     onChatEvent: (cb: never) => on("chat", cb),
     onShowTask: (cb: never) => on("showTask", cb),
     onShowRun: (cb: never) => on("showRun", cb),
-    // nothing is captured from other windows here
-    onCapture: () => () => undefined,
+    // the form of a pinned action opens the panel the way a selection does on the desktop
+    onCapture: (cb: (c: Capture) => void) => {
+      const take = () => void editor.takeOpening().then((o) => o && cb(asCapture(o)));
+      take();
+      return on("form", take);
+    },
     dragStart: () => undefined,
     drag: () => undefined,
     dragEnd: () => undefined,
@@ -73,5 +83,5 @@ export function createClient(port: Port): Client {
     pinPanel: () => undefined,
   } as unknown as XbpmBridge;
 
-  return { bridge, onGo: (cb) => on("go", cb) };
+  return { bridge, editor, onInsert: (cb) => on("insert", cb), onGo: (cb) => on("go", cb) };
 }
