@@ -6,7 +6,7 @@ The panel looks and works like [XBPM Desktop](https://github.com/XCalibrum/xbpm-
 
 Polski opis: [README.pl.md](README.pl.md).
 
-**Requires VS Code 1.106 or newer and XBPM 0.6.0 or newer.**
+**Requires VS Code 1.106 or newer and XBPM 0.5.9 or newer.**
 
 ## Use
 

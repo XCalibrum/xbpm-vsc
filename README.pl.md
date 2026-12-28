@@ -5,7 +5,7 @@ i wstawiasz go z powrotem. Panel wygląda i działa jak [XBPM Desktop](https://g
 
 English: [README.md](README.md).
 
-**Wymaga VS Code 1.106 lub nowszego i XBPM 0.6.0 lub nowszego.**
+**Wymaga VS Code 1.106 lub nowszego i XBPM 0.5.9 lub nowszego.**
 
 ## Jak używać
 
