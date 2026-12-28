@@ -7,6 +7,12 @@ English: [README.md](README.md).
 
 **Wymaga VS Code 1.106 lub nowszego i XBPM 0.5.9 lub nowszego.**
 
+## Instalacja
+
+W VS Code otwórz **Rozszerzenia**, wyszukaj **XBPM** wydawcy **calibrum** i kliknij **Zainstaluj** albo zacznij od
+[Marketplace](https://marketplace.visualstudio.com/items?itemName=calibrum.xbpm-vsc). Bez dostępu do Marketplace weź plik VSIX ze strony
+[wydań](https://github.com/XCalibrum/xbpm-vsc/releases/latest) i wybierz **Zainstaluj z pliku VSIX**.
+
 ## Jak używać
 
 1. Kliknij zakładkę **XBPM** na prawym pasku bocznym (można ją przeciągnąć gdzie indziej) albo przycisk **XBPM** na
