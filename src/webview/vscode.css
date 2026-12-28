@@ -1,0 +1,94 @@
+/*
+ * The windows of XBPM Desktop in the colours and fonts of the VS Code theme. The light and dark rules of the desktop
+ * sheet follow the theme too (scripts/theme.mjs), this sheet takes the surfaces and controls from VS Code.
+ */
+
+:root { font: var(--vscode-font-size) / 1.45 var(--vscode-font-family); }
+html body { margin: 0; padding: 0; height: 100%; background: var(--vscode-sideBar-background); color: var(--vscode-foreground); font-size: var(--vscode-font-size); }
+html body[data-surface="editor"] { background: var(--vscode-editor-background); }
+:where(body.vscode-dark, body.vscode-high-contrast:not(.vscode-high-contrast-light)) { color-scheme: dark; }
+:where(body.vscode-light, body.vscode-high-contrast-light) { color-scheme: light; }
+
+html body[class] .panel,
+html body[class][data-view="tasks"],
+html body[class][data-view="chat"],
+html body[class][data-view="settings"] {
+  --sea: var(--vscode-sideBar-background);
+  --sea-deep: var(--vscode-sideBar-background);
+  --sea-line: var(--vscode-widget-border, var(--vscode-contrastBorder, rgb(127 127 127 / 0.35)));
+  --foam: var(--vscode-foreground);
+  --foam-muted: var(--vscode-descriptionForeground);
+  --accent: var(--vscode-button-background);
+  --accent-ink: var(--vscode-button-foreground);
+  --danger: var(--vscode-errorForeground);
+}
+html body[class][data-surface="editor"] .panel,
+html body[class][data-surface="editor"][data-view] { --sea: var(--vscode-editor-background); --sea-deep: var(--vscode-editor-background); }
+html body[class][data-view="tasks"], html body[class][data-view="chat"] { background: var(--sea-deep); }
+
+/* the panel fills the view: nothing to drag or resize */
+html body .panel { border: 0; border-radius: 0; background: var(--sea-deep); max-width: 760px; margin: 0 auto; height: 100%; }
+html body .panel header { cursor: default; touch-action: auto; flex-wrap: wrap; }
+html body .panel .grip { display: none; }
+.neuro.mini { width: 54px; height: 36px; }
+.neuro.big { max-width: 100%; }
+
+/* controls of VS Code */
+html body input:not([type="checkbox"]):not([type="radio"]),
+html body textarea,
+html body select {
+  background: var(--vscode-input-background) !important;
+  color: var(--vscode-input-foreground);
+  border-color: var(--vscode-input-border, var(--sea-line)) !important;
+}
+html body ::placeholder { color: var(--vscode-input-placeholderForeground); }
+html body :focus-visible { outline-color: var(--vscode-focusBorder); }
+html body .process:hover, html body .process:focus-visible, html body .run-link:hover { background: var(--vscode-list-hoverBackground); border-color: var(--vscode-focusBorder); }
+html body .result, html body .process, html body .run-link, html body .tile, html body .att, html body .decision { background: var(--vscode-editorWidget-background); }
+html body .result { border: 1px solid var(--sea-line); }
+html body a, html body button.link { color: var(--vscode-textLink-foreground); }
+
+/* settings: the sheet of the desktop window on the surfaces of VS Code, one column when narrow */
+html body .titlebar { display: none; }
+html body[data-view="settings"] { overflow: auto; }
+html body[data-view="settings"] .shell { min-height: 100%; height: auto; }
+html body[data-view="settings"] .settings { padding-top: 44px; }
+html body[data-view="settings"] .side { background: var(--sea-deep); color: var(--foam); box-shadow: none; border-right: 1px solid var(--sea-line); }
+html body[data-view="settings"] .tab { color: var(--foam-muted); }
+html body[data-view="settings"] .tab:hover { background: var(--vscode-list-hoverBackground); color: var(--foam); }
+html body[data-view="settings"] .tab[aria-selected="true"] { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground); }
+html body[data-view="settings"] .settings section { background: var(--vscode-editorWidget-background); border-color: var(--sea-line); box-shadow: none; }
+html body[data-view="settings"] .settings .welcome, html body[data-view="settings"] .settings .ready { background: transparent; border-color: var(--sea-line); color: var(--foam); }
+html body[data-view="settings"] .settings .muted,
+html body[data-view="settings"] .settings .field small,
+html body[data-view="settings"] .settings .field > label { color: var(--foam-muted); }
+html body[data-view="settings"] .settings .note { color: var(--vscode-editorWarning-foreground); }
+html body[data-view="settings"] .settings .error { color: var(--danger); }
+html body .settings button:not(.link):not(.chip-remove) { background: var(--vscode-button-secondaryBackground) !important; color: var(--vscode-button-secondaryForeground); border-color: var(--sea-line) !important; }
+html body button.primary.primary:not(.link):not(.chip-remove),
+html body .settings button.primary.primary:not(.link):not(.chip-remove) { background: var(--vscode-button-background) !important; border-color: var(--vscode-button-background) !important; color: var(--vscode-button-foreground); }
+
+@media (max-width: 640px) {
+  html body[data-view="settings"] .shell { flex-direction: column; }
+  html body[data-view="settings"] .side { width: 100%; flex-direction: row; align-items: center; gap: 8px; padding: 44px 10px 8px; border-right: 0; overflow-x: auto; }
+  html body[data-view="settings"] .side .brand, html body[data-view="settings"] .side .version { display: none; }
+  html body[data-view="settings"] .side nav { flex-direction: row; margin: 0; }
+  html body[data-view="settings"] .settings { padding: 14px 10px 24px; }
+}
+
+html body[data-view="tasks"], html body[data-view="chat"] { padding-top: 40px; }
+html body[data-view="tasks"] #root, html body[data-view="chat"] #root { height: auto; min-height: 100%; }
+
+.vsc-back {
+  position: fixed;
+  top: 6px;
+  left: 8px;
+  z-index: 20;
+  padding: 4px 10px;
+  border: 1px solid var(--vscode-widget-border, rgb(127 127 127 / 0.35));
+  border-radius: 4px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  cursor: pointer;
+}
+[hidden] { display: none !important; }

@@ -1,0 +1,136 @@
+{
+  "name": "xbpm-vsc",
+  "displayName": "XBPM",
+  "description": "%extension.description%",
+  "version": "0.1.0",
+  "publisher": "calibrum",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/XCalibrum/xbpm-vsc",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/XCalibrum/xbpm-vsc.git"
+  },
+  "private": true,
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "icon": "media/icon.png",
+  "main": "./dist/extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
+  },
+  "contributes": {
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "xbpm",
+          "title": "XBPM",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "xbpm": [
+        {
+          "type": "webview",
+          "id": "xbpm.panel",
+          "name": "XBPM",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "xbpm.open",
+        "title": "%command.open%",
+        "category": "XBPM"
+      },
+      {
+        "command": "xbpm.openInEditor",
+        "title": "%command.openInEditor%",
+        "category": "XBPM",
+        "icon": "$(link-external)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "xbpm.openInEditor",
+          "when": "view == xbpm.panel",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "XBPM",
+      "properties": {
+        "xbpm.server": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "%config.server%"
+        },
+        "xbpm.openIn": {
+          "type": "string",
+          "enum": [
+            "sidebar",
+            "beside",
+            "column1",
+            "column2",
+            "column3"
+          ],
+          "enumDescriptions": [
+            "%config.openIn.sidebar%",
+            "%config.openIn.beside%",
+            "%config.openIn.column1%",
+            "%config.openIn.column2%",
+            "%config.openIn.column3%"
+          ],
+          "default": "sidebar",
+          "scope": "application",
+          "markdownDescription": "%config.openIn%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint . && npm run typecheck",
+    "test": "vitest run",
+    "package": "node scripts/build.mjs && vsce package --no-dependencies --out dist/xbpm-vsc.vsix"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.15.0",
+    "@types/node": "22.10.1",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@types/vscode": "1.106.0",
+    "@vscode/vsce": "3.6.0",
+    "dompurify": "3.2.6",
+    "esbuild": "0.25.12",
+    "eslint": "9.15.0",
+    "eslint-plugin-react-hooks": "5.0.0",
+    "globals": "15.12.0",
+    "jsdom": "25.0.1",
+    "marked": "15.0.12",
+    "postcss": "8.5.6",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "typescript": "5.6.3",
+    "typescript-eslint": "8.15.0",
+    "vitest": "2.1.5"
+  }
+}

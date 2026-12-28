@@ -1,0 +1,10 @@
+XBPM for VS Code
+Copyright 2026 Calibrum
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The build takes its windows and shared logic from XBPM Desktop (https://github.com/XCalibrum/xbpm-desktop,
+Apache License 2.0). The octopus artwork (media/icon.png and the drawings inside the windows) comes from XBPM.
+Calibrum, the owner of its rights, releases it under the Apache License, Version 2.0 as part of this project.
+
+The built extension contains React (MIT), marked (MIT) and DOMPurify (Apache License 2.0 or MPL 2.0).

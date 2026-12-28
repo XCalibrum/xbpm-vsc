@@ -1,0 +1,12 @@
+**
+!package.json
+!package.nls.json
+!package.nls.pl.json
+!README.md
+!CHANGELOG.md
+!LICENSE
+!NOTICE
+!media/**
+!dist/extension.js
+!dist/webview.js
+!dist/webview.css

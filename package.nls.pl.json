@@ -1,0 +1,12 @@
+{
+  "extension.description": "Uruchamiaj procesy XBPM z VS Code i czytaj ich wyniki.",
+  "command.open": "Otwórz",
+  "command.openInEditor": "Otwórz w edytorze",
+  "config.server": "Adres XBPM, ten sam, który otwierasz w przeglądarce. Ustawisz go też na ekranie logowania w panelu.",
+  "config.openIn": "Gdzie polecenie **XBPM: Otwórz** i przycisk XBPM na pasku stanu pokazują XBPM.",
+  "config.openIn.sidebar": "Zakładka XBPM na pasku bocznym (domyślnie prawym, można ją przeciągnąć gdzie indziej)",
+  "config.openIn.beside": "Karta edytora obok bieżącej",
+  "config.openIn.column1": "Karta edytora w pierwszej kolumnie",
+  "config.openIn.column2": "Karta edytora w drugiej kolumnie",
+  "config.openIn.column3": "Karta edytora w trzeciej kolumnie"
+}
